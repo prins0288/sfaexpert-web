@@ -47,19 +47,21 @@ public class EdetailPlayService {
     /** body: presentationId, source CHECKIN / DIRECT, clientKind 1 (listed) / 2 (unlisted) / 0, clientId, clientName, dcrDate, device. Returns everything the player needs. */
     @Transactional(transactionManager = "tenantTransactionManager")
     public Map<String, Object> start(Map<String, Object> b) {
-        String me = me(); long pid = Long.parseLong(String.valueOf(b.get("presentationId"))); String source = String.valueOf(b.getOrDefault("source", "DIRECT")).toUpperCase(); if (!List.of("CHECKIN", "DIRECT").contains(source)) throw new IllegalArgumentException("Unknown source");
-        Map<String, String> st = admin.settings(); if ("DIRECT".equals(source) && !yes(st.get("DIRECT_SHOW"))) throw new IllegalStateException("Showing a visual outside a client check-in is switched off by the administrator");
-        Map<String, Object> p = jdbc.queryForList("SELECT p.*, i.item_name FROM edetail_presentation p LEFT JOIN item_master i ON i.id = p.item_id WHERE p.id = ? AND p.is_active = 1" + allowedWhere(me), pid).stream().findFirst().orElseThrow(() -> new ForbiddenException("This presentation is not available for you"));
+        String me = me(); long pid = Long.parseLong(String.valueOf(b.get("presentationId"))); boolean preview = TeamScope.isAdmin() && Boolean.TRUE.equals(b.get("preview"));   // the admin looks at a presentation: nothing is recorded
+        String source = String.valueOf(b.getOrDefault("source", "DIRECT")).toUpperCase(); if (!List.of("CHECKIN", "DIRECT").contains(source)) throw new IllegalArgumentException("Unknown source");
+        Map<String, String> st = admin.settings(); if (!preview && "DIRECT".equals(source) && !yes(st.get("DIRECT_SHOW"))) throw new IllegalStateException("Showing a visual outside a client check-in is switched off by the administrator");
+        Map<String, Object> p = jdbc.queryForList("SELECT p.*, i.item_name FROM edetail_presentation p LEFT JOIN item_master i ON i.id = p.item_id WHERE p.id = ?" + (preview ? "" : " AND p.is_active = 1" + allowedWhere(me)), pid).stream().findFirst().orElseThrow(() -> new ForbiddenException("This presentation is not available for you"));
         int kind = b.get("clientKind") == null ? 0 : Integer.parseInt(String.valueOf(b.get("clientKind"))); if (kind < 0 || kind > 2) throw new IllegalArgumentException("Unknown client type");
         Long clientId = b.get("clientId") == null || b.get("clientId").toString().isBlank() ? null : Long.valueOf(b.get("clientId").toString()); String clientName = b.get("clientName") == null ? null : b.get("clientName").toString().trim();
         if (kind == 1) { if (clientId == null) throw new IllegalArgumentException("Choose the client"); clientName = jdbc.queryForList("SELECT client_name FROM client_master WHERE id = ?", String.class, clientId).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Client not found")); }
         else if (kind == 2) { if (clientName == null || clientName.isBlank()) throw new IllegalArgumentException("Write the name of the client"); clientId = null; } else { clientId = null; }
         if (clientName != null && clientName.length() > 200) clientName = clientName.substring(0, 200);
-        if (kind == 0 && "CHECKIN".equals(source)) throw new IllegalArgumentException("A check-in showing needs the client");
+        if (preview) { kind = 0; clientId = null; clientName = null; source = "DIRECT"; }
+        else if (kind == 0 && "CHECKIN".equals(source)) throw new IllegalArgumentException("A check-in showing needs the client");
         String device = b.get("device") == null ? null : b.get("device").toString(); if (device != null && device.length() > 150) device = device.substring(0, 150);
         java.sql.Date dcrDate = b.get("dcrDate") == null || b.get("dcrDate").toString().isBlank() ? null : java.sql.Date.valueOf(b.get("dcrDate").toString());
-        jdbc.update("INSERT INTO edetail_session (emp_id, presentation_id, presentation_title, client_kind, client_id, client_name, source, dcr_date, device) VALUES (?,?,?,?,?,?,?,?,?)", me, pid, p.get("title"), kind, clientId, clientName, source, dcrDate, device);
-        long sid = jdbc.queryForObject("SELECT MAX(id) FROM edetail_session WHERE emp_id = ?", Long.class, me);
+        long sid = 0; if (!preview) { jdbc.update("INSERT INTO edetail_session (emp_id, presentation_id, presentation_title, client_kind, client_id, client_name, source, dcr_date, device) VALUES (?,?,?,?,?,?,?,?,?)", me, pid, p.get("title"), kind, clientId, clientName, source, dcrDate, device);
+        sid = jdbc.queryForObject("SELECT MAX(id) FROM edetail_session WHERE emp_id = ?", Long.class, me); }
         String token = media.issue(TenantContext.getCompanyCode(), pid, me); String base = "/api/public/edetail/media/" + token + "/";
         Map<String, Object> o = new LinkedHashMap<>(); o.put("sessionId", sid); o.put("title", p.get("title")); o.put("product", p.get("item_name")); o.put("clientName", clientName);
         Map<String, Object> cfg = new LinkedHashMap<>(); cfg.put("sloganMode", st.get("SLOGAN_MODE")); cfg.put("sloganSeconds", Integer.parseInt(st.get("SLOGAN_SECONDS"))); cfg.put("autoNextSeconds", Integer.parseInt(st.get("AUTO_NEXT_SECONDS"))); o.put("settings", cfg);
@@ -82,6 +84,7 @@ public class EdetailPlayService {
     @Transactional(transactionManager = "tenantTransactionManager")
     @SuppressWarnings("unchecked")
     public Map<String, Object> progress(long sid, Map<String, Object> b, boolean finish) {
+        if (sid == 0) return Map.of("ok", true);   // a preview by the admin: nothing is kept
         Map<String, Object> s = ownSession(sid); long pid = ((Number) s.get("presentation_id")).longValue();
         if (flag(s.get("ended")) && !finish) return Map.of("ok", true);   // a late message after the end changes nothing
         Set<Long> valid = new HashSet<>(jdbc.queryForList("SELECT id FROM edetail_slide WHERE presentation_id = ?", Long.class, pid));

@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>/* reverse-proxy sub-path support: make relative css/js resolve under the deploy prefix (e.g. /sfaexpert), "" locally */
+  (function(){try{var p=location.pathname,m=p.match(/^(.*?)\/u\/\d+(\/|$)/),c=m?m[1]:p.replace(/\/[^\/]*$/,'');document.write('<base href="'+(c||'')+'/">');}catch(e){}})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarSFA &middot; Show to Client</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet" />
+  <link href="css/app.css" rel="stylesheet" />
+  <link href="css/app-ui.css" rel="stylesheet" />
+  <script>
+    /* Apply the saved theme (mode / layout / density / colours) BEFORE first
+       paint so there is no flash. theme.js re-applies from the server after. */
+    (function () {
+      try {
+        var d = document.documentElement, s = localStorage;
+        // theme is PER TENANT and several tenants can be signed in at once
+        // (/u/0, /u/1...), so these caches are scoped to the account slot —
+        // a shared key would paint the last-customised tenant's colours here.
+        var m = location.pathname.match(/\/u\/(\d+)(\/|$)/), q = '_u' + (m ? m[1] : '0');
+        d.setAttribute('data-theme', s.getItem('sfa_mode' + q) || 'light');
+        d.setAttribute('data-nav', s.getItem('sfa_nav' + q) || 'vertical');
+        d.setAttribute('data-density', s.getItem('sfa_density' + q) || 'comfortable');
+        var f = s.getItem('sfa_font' + q); if (f) d.style.setProperty('--sfa-font-scale', f);
+        var c = s.getItem('sfa_theme' + q);
+        if (c) { c = JSON.parse(c); var t = (c.resolved && c.resolved[c.mode]) || {};
+          for (var k in t) d.style.setProperty('--sfa-' + k, t[k]); }
+      } catch (e) {}
+    })();
+  </script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7.5rem; flex: 1 1 7.5rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  .ex-wrap { max-height: calc(100vh - 330px); min-height: 280px; overflow: auto; border: 1px solid var(--bs-border-color); border-radius: .4rem; }
+  table.ex { border-collapse: separate; border-spacing: 0; font-size: .78rem; width: max-content; min-width: 100%; }
+  table.ex th, table.ex td { border-right: 1px solid var(--bs-border-color); border-bottom: 1px solid var(--bs-border-color); padding: .25rem .4rem; vertical-align: middle; }
+  table.ex thead th { background: #0a5a78; color: #fff; position: sticky; top: 0; z-index: 3; text-align: center; white-space: nowrap; }
+  table.ex td.n { text-align: right; font-variant-numeric: tabular-nums; } table.ex td.route { min-width: 260px; } table.ex input { width: 5.4rem; text-align: right; } table.ex input.rm { width: 9rem; text-align: left; } table.ex input.bl { width: 3.6rem; }
+  table.ex tr.lv-U td { background: #d6e9ff; } table.ex tr.lv-M td { background: #ffe2a8; } table.ex tr.lv-A td { background: #e6d0ff; } table.ex tr.k-abs td { background: #ffd0d0; color: #842029; font-weight: 600; } table.ex tr.k-lv td { background: #d3f2dd; color: #0f5132; } table.ex tr.off td { color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); }
+  table.ex tfoot td { position: sticky; bottom: 0; background: #e7f0f4; font-weight: 700; z-index: 3; }
+  .lg { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; margin-right: .8rem; } .lg i { width: 1rem; height: 1rem; display: inline-block; border: 1px solid #0003; border-radius: .2rem; }
+  .flow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .78rem; } .flow span { padding: .15rem .6rem; border-radius: 1rem; background: var(--bs-tertiary-bg); } .flow span.on { background: #198754; color: #fff; } .flow span.cur { background: #fd7e14; color: #fff; }
+  tr.rp-click { cursor: pointer; }
+</style>
+<script>
+  // opened inside the popup of the Expense Dashboard (?embed=1): only the page content, no menu / header / footer
+  if (/[?&]embed=1/.test(location.search)) { var st = document.createElement('style'); st.textContent = '.sfa-sidebar,.sfa-backdrop,.sfa-main>:not(.sfa-content){display:none!important}.sfa-main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}.sfa-content{padding:.6rem!important}body{background:var(--bs-body-bg)}'; document.head.appendChild(st); }
+</script>
+<style>
+  .pcard { border: 1px solid var(--bs-border-color); border-radius: .6rem; padding: .8rem 1rem; background: var(--bs-body-bg); height: 100%; display: flex; flex-direction: column; gap: .3rem; cursor: pointer; } .pcard:hover { border-color: var(--bs-primary); } .pcard.on { border-color: var(--bs-primary); box-shadow: 0 0 0 2px var(--bs-primary-border-subtle, #9ec5fe); }
+  .pk { position: relative; } .pk .dd { position: absolute; z-index: 20; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .4rem; box-shadow: 0 4px 14px #0003; min-width: 100%; max-height: 220px; overflow: auto; } .pk .dd div { padding: .3rem .6rem; cursor: pointer; font-size: .82rem; } .pk .dd div:hover { background: var(--bs-tertiary-bg); }
+  /* ---- the player: always inside the screen, never overlapping, on a phone, a tablet or a laptop ---- */
+  .pl { position: fixed; inset: 0; z-index: 2000; background: #000; color: #fff; height: 100vh; height: 100dvh; width: 100vw; overflow: hidden; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+  .pl .stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .pl .stage img, .pl .stage video { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; background: #000; }
+  .pl .stage canvas { display: block; max-width: 100%; max-height: 100%; background: #fff; }
+  .pl .note { max-width: min(92vw, 900px); max-height: 100%; overflow: auto; text-align: center; padding: 1.2rem; display: flex; flex-direction: column; align-items: center; gap: .8rem; } .pl .note img { max-height: 42vh; max-width: 90%; border-radius: .5rem; }
+  .pl .note h1 { font-size: clamp(1.4rem, 5vw, 2.8rem); font-weight: 700; margin: 0; } .pl .note p { font-size: clamp(1rem, 3vw, 1.5rem); margin: 0; opacity: .92; white-space: pre-line; }
+  .pl .slogan { position: absolute; top: calc(env(safe-area-inset-top) + .6rem); left: 50%; transform: translateX(-50%); max-width: calc(100% - 7rem); text-align: center; padding: .45rem 1rem; border-radius: .6rem; background: rgba(0,0,0,.62); color: #fff; font-weight: 600; font-size: clamp(.95rem, 3.2vw, 1.7rem); line-height: 1.25; z-index: 5; transition: opacity .5s; pointer-events: auto; text-shadow: 0 1px 2px #000; backdrop-filter: blur(2px); }
+  .pl .slogan.hide { opacity: 0; pointer-events: none; } .pl .slogan button { background: none; border: 0; color: #fff; opacity: .8; margin-left: .4rem; font-size: 1rem; padding: 0; }
+  .pl .ctl { position: absolute; z-index: 6; transition: opacity .35s; } .pl .ctl.hide { opacity: 0; pointer-events: none; }
+  .pl .top { top: calc(env(safe-area-inset-top) + .4rem); right: calc(env(safe-area-inset-right) + .5rem); display: flex; gap: .4rem; } .pl .count { top: calc(env(safe-area-inset-top) + .5rem); left: calc(env(safe-area-inset-left) + .6rem); font-size: .8rem; background: rgba(0,0,0,.55); padding: .2rem .6rem; border-radius: 1rem; }
+  .pl .btn-r { width: 2.6rem; height: 2.6rem; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 1.2rem; display: inline-flex; align-items: center; justify-content: center; }
+  .pl .nav { top: 50%; transform: translateY(-50%); } .pl .nav.prev { left: calc(env(safe-area-inset-left) + .5rem); } .pl .nav.next { right: calc(env(safe-area-inset-right) + .5rem); }
+  .pl .bar { left: 0; right: 0; bottom: 0; height: 4px; background: rgba(255,255,255,.2); } .pl .bar i { display: block; height: 100%; background: #0d6efd; width: 0; transition: width .3s; }
+  .pl .msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 2rem; font-size: 1.1rem; }
+</style>
+<script>
+  // inside the check-in of the DCR (?embed=1): only the content, no menu / header / footer
+  if (/[?&]embed=1/.test(location.search)) { var st = document.createElement('style'); st.textContent = '.sfa-sidebar,.sfa-backdrop,.sfa-main>:not(.sfa-content){display:none!important}.sfa-main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}.sfa-content{padding:0!important}html,body{background:#000}'; document.head.appendChild(st); }
+</script>
+</head>
+<body>
+<div id="app" data-page="edetail_play" data-title="Show to Client"></div>
+<template id="pageContent">
+
+<div id="vChoose">
+  <div class="card mb-2"><div class="card-header d-flex align-items-center gap-2"><span><i class="bi bi-easel"></i> <span data-i18n="ed2.showTitle">Show to client</span></span><small class="text-muted ms-auto" id="restrictNote"></small></div>
+    <div class="card-body"><div class="row g-2 mb-2"><div class="col-12"><label class="form-label small fw-semibold">1. <span data-i18n="ed2.pickVisual">Choose the visual</span></label></div></div><div class="row g-2" id="pcards"></div>
+      <div class="row g-2 mt-2"><div class="col-12"><label class="form-label small fw-semibold">2. <span data-i18n="ed2.pickClient">Choose the client</span></label></div>
+        <div class="col-md-6"><div class="pk" id="cpk"><input class="form-control form-control-sm" id="cq" autocomplete="off" placeholder="Search your clients by name or code, e.g. Dr Sharma" data-i18n-ph="ed2.ph.client"><div class="dd d-none" id="cdd"></div></div><div class="mt-1" id="cchosen"></div></div>
+        <div class="col-md-6"><div class="input-group input-group-sm"><span class="input-group-text" data-i18n="ed2.orName">or type a name</span><input class="form-control" id="cname" maxlength="200" placeholder="Name of the doctor / chemist, e.g. Dr R. K. Verma" data-i18n-ph="ed2.ph.name"></div></div></div>
+      <div class="mt-3"><button class="btn btn-primary" onclick="startFromChoice()"><i class="bi bi-play-circle"></i> <span data-i18n="ed2.show">Show now</span></button></div></div></div>
+  <div class="card"><div class="card-header" data-i18n="ed2.history">My recent showings</div><div class="card-body" id="hist"></div></div>
+</div>
+<div id="player" class="pl d-none"></div>
+
+</template>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/core/session.js"></script>
+<script src="js/core/endpoints.js"></script>
+<script src="js/core/http.js"></script>
+<script src="js/core/theme.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/core/i18n.js"></script>
+<script src="js/app.js"></script>
+<script src="js/core/uikit.js"></script>
+<script src="js/core/activity.js"></script>
+<script src="js/shell.js"></script>
+<script>
+
+  const T = (k, en) => (window.I18n ? I18n.t(k, en) : en);
+  const EP = '/api/edetail', esc = (v) => SFA.esc(v == null ? '' : v), g = (i) => document.getElementById(i);
+  const QP = new URLSearchParams(location.search), EMBED = QP.get('embed') === '1';
+  let LIST = null, PRES = null, CLIENTS = [], CLIENT = null, P = null, ITEMS = [], IDX = 0, PAGE = 1, PDFS = {}, ACC = {}, CUR = null, TICK = null, SLOGAN_T = null, AUTO_T = null, HIDE_T = null, N = 0, ENDED = false, SW = null, RZ = null;
+  const dt = (d) => d ? String(d).replace('T', ' ').substring(0, 16) : '';
+  const fmt = (s) => s == null ? '-' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const mediaUrl = (u) => (window.Session ? Session.ctx() : '') + u;
+  window.pageInit = async function () {
+    if (QP.get('pid') && EMBED) { await startSession({ presentationId: Number(QP.get('pid')), source: QP.get('source') || 'CHECKIN', clientKind: Number(QP.get('clientKind') || 0), clientId: QP.get('clientId') || null, clientName: QP.get('clientName') || null, dcrDate: QP.get('dcrDate') || null }); return; }
+    try { LIST = await Api.get(EP + '/my/presentations'); } catch (e) { SFA.toast(e.message, false); return; }
+    g('restrictNote').textContent = LIST.restricted ? T('ed2.onlyGiven', 'You see only the visuals given to you') : T('ed2.allVisuals', 'All visuals');
+    if (!LIST.directShow) { g('vChoose').innerHTML = `<div class="alert alert-warning">${T('ed2.directOff', 'Showing a visual outside a client check-in is switched off. Open it from the client check-in of the DCR.')}</div>`; return; }
+    drawCards(); loadClients(); loadHistory(); if (QP.get('pid')) pickVisual(Number(QP.get('pid')));
+  };
+  // ---------------------------------------------------------------- choose a visual and a client
+  function drawCards() {
+    g('pcards').innerHTML = LIST.rows.length ? LIST.rows.map(r => `<div class="col-12 col-md-6 col-xl-4"><div class="pcard ${PRES === r.id ? 'on' : ''}" onclick="pickVisual(${r.id})"><b>${esc(r.title)}</b><small class="text-muted">${esc(r.product || '')}${r.product ? ' · ' : ''}${r.slides} ${T('ed2.slides', 'slides')}</small><small>${esc(r.description || '')}</small></div></div>`).join('')
+      : `<div class="col-12 text-muted">${T('ed2.noVisual', 'No visual is available for you yet')}</div>`;
+  }
+  window.pickVisual = function (id) { PRES = id; drawCards(); };
+  async function loadClients() { try { const o = await Api.get('/api/dcr/options', { noLoader: true }); CLIENTS = (o.clients || []).map(c => ({ id: c.id, name: c.name, code: c.code || '' })); } catch (e) { CLIENTS = []; } }
+  const cinp = () => g('cq');
+  document.addEventListener('click', (e) => { if (!e.target.closest('#cpk')) g('cdd').classList.add('d-none'); });
+  window.addEventListener('DOMContentLoaded', () => { });
+  setTimeout(function wire() { const i = g('cq'); if (!i) return setTimeout(wire, 300); const show = () => { const q = i.value.trim().toLowerCase(); const l = CLIENTS.filter(c => !q || (c.name + ' ' + c.code).toLowerCase().includes(q)).slice(0, 40); g('cdd').innerHTML = l.map((c, k) => `<div data-i="${k}">${esc(c.name)} <small class="text-muted">${esc(c.code)}</small></div>`).join('') || `<div class="text-muted">-</div>`; g('cdd').classList.remove('d-none'); g('cdd').onclick = (ev) => { const d = ev.target.closest('div[data-i]'); if (!d) return; CLIENT = l[+d.dataset.i]; g('cname').value = ''; i.value = ''; g('cdd').classList.add('d-none'); g('cchosen').innerHTML = `<span class="badge text-bg-primary">${esc(CLIENT.name)} <a href="#" class="text-white text-decoration-none" onclick="CLIENT=null;this.parentElement.remove();return false">&times;</a></span>`; }; }; i.onfocus = show; i.oninput = show; g('cname').oninput = () => { if (g('cname').value) { CLIENT = null; g('cchosen').innerHTML = ''; } }; }, 500);
+  window.startFromChoice = async function () {
+    if (!PRES) { SFA.toast(T('ed2.pickFirst', 'Choose the visual first'), false); return; }
+    const name = g('cname').value.trim(); if (!CLIENT && !name) { SFA.toast(T('ed2.clientFirst', 'Choose the client or type his name'), false); return; }
+    await startSession({ presentationId: PRES, source: 'DIRECT', clientKind: CLIENT ? 1 : 2, clientId: CLIENT ? CLIENT.id : null, clientName: CLIENT ? CLIENT.name : name });
+  };
+  async function loadHistory() {
+    try { const l = await Api.get(EP + '/my/history', { noLoader: true }); g('hist').innerHTML = l.length ? `<div class="table-responsive"><table class="table table-sm table-striped"><thead><tr><th>${T('lms.date', 'Date')}</th><th>${T('ed2.visual', 'Visual')}</th><th>${T('ed2.client', 'Client')}</th><th>${T('ed2.source', 'From')}</th><th class="text-end">${T('ed2.time', 'Time')}</th><th class="text-end">${T('ed2.slidesSeen', 'Slides seen')}</th></tr></thead><tbody>${l.map(r => `<tr><td>${esc(dt(r.startedAt))}</td><td>${esc(r.presentation)}</td><td>${esc(r.client)}</td><td>${r.source === 'CHECKIN' ? T('ed2.checkin', 'Check-in') : T('ed2.direct', 'Direct')}</td><td class="text-end">${fmt(r.totalSeconds)}</td><td class="text-end">${r.slidesSeen}</td></tr>`).join('')}</tbody></table></div>` : `<div class="text-muted">${T('ed2.noHistory', 'Nothing shown yet')}</div>`; } catch (e) { /* none */ }
+  }
+  // ---------------------------------------------------------------- the player
+  async function startSession(body) {
+    try { P = await Api.post(EP + '/my/sessions', Object.assign(body, { device: navigator.userAgent.substring(0, 140), preview: QP.get('preview') === '1' })); } catch (e) { if (EMBED) { document.body.innerHTML = `<div style="color:#fff;padding:2rem">${esc(e.message)}</div>`; closePlayer(true); } SFA.toast(e.message, false); return; }
+    ITEMS = []; if (P.cover.enabled) ITEMS.push({ type: 'COVER' }); P.slides.forEach(s => ITEMS.push({ type: 'SLIDE', slide: s })); if (P.end.enabled) ITEMS.push({ type: 'END' });
+    ACC = {}; CUR = null; IDX = 0; PAGE = 1; N = 0; ENDED = false; PDFS = {}; document.documentElement.style.overflow = 'hidden';
+    const pl = g('player'); pl.classList.remove('d-none');
+    pl.innerHTML = `<div class="stage" id="stage"></div><div class="slogan hide" id="slogan"></div><div class="ctl count" id="count"></div><div class="ctl top" id="topc"><button class="btn-r" id="bFs" title="Full screen"><i class="bi bi-arrows-fullscreen"></i></button><button class="btn-r" id="bX" title="Close"><i class="bi bi-x-lg"></i></button></div><button class="ctl nav prev btn-r" id="bPrev"><i class="bi bi-chevron-left"></i></button><button class="ctl nav next btn-r" id="bNext"><i class="bi bi-chevron-right"></i></button><div class="ctl bar" id="bar"><i id="barI"></i></div>`;
+    g('bX').onclick = () => closePlayer(); g('bPrev').onclick = prev; g('bNext').onclick = next; g('bFs').onclick = fullscreen;
+    pl.addEventListener('pointerdown', (e) => { SW = { x: e.clientX, y: e.clientY, t: Date.now() }; showCtl(); }); pl.addEventListener('pointerup', (e) => { if (!SW) return; const dx = e.clientX - SW.x, dy = e.clientY - SW.y; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) (dx < 0 ? next : prev)(); SW = null; });
+    document.addEventListener('keydown', onKey); window.addEventListener('resize', onResize); window.addEventListener('orientationchange', onResize); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(false); });
+    window.addEventListener('pagehide', onHide); clearInterval(TICK); TICK = setInterval(tick, 1000); showItem(0, 1); showCtl();
+  }
+  const onKey = (e) => { if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); next(); } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); prev(); } else if (e.key === 'Escape') closePlayer(); };
+  const onHide = () => { if (!ENDED) flush(true); };
+  function onResize() { clearTimeout(RZ); RZ = setTimeout(() => { const it = ITEMS[IDX]; if (it && it.slide && it.slide.kind === 'PDF') renderPdf(it.slide, PAGE); }, 150); }
+  function showCtl() { ['count', 'topc', 'bPrev', 'bNext', 'bar'].forEach(i => g(i) && g(i).classList.remove('hide')); clearTimeout(HIDE_T); HIDE_T = setTimeout(() => ['count', 'topc', 'bPrev', 'bNext'].forEach(i => g(i) && g(i).classList.add('hide')), 3500); }
+  function fullscreen() { const el = g('player'); if (document.fullscreenElement) document.exitFullscreen(); else if (el.requestFullscreen) el.requestFullscreen().catch(() => { }); else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen(); }
+  // time: every second the visible slide / pdf page gets a second; the values go up to the server every 10 seconds and when the player closes
+  function key() { const it = ITEMS[IDX]; return it.type === 'SLIDE' ? 'S:' + it.slide.id + ':' + (it.slide.kind === 'PDF' ? PAGE : 1) : it.type; }
+  function enter() { const it = ITEMS[IDX], k = key(); const a = ACC[k] || (ACC[k] = { label: it.type, slideId: it.type === 'SLIDE' ? it.slide.id : 0, pageNo: it.type === 'SLIDE' && it.slide.kind === 'PDF' ? PAGE : 1, seconds: 0, opens: 0 }); a.opens++; CUR = k; }
+  function tick() { if (document.hidden || !CUR) return; ACC[CUR].seconds++; if (++N % 10 === 0) flush(false); }
+  function body() { return JSON.stringify({ views: Object.values(ACC) }); }
+  function flush(final) {
+    if (!P || !P.sessionId && P.sessionId !== 0) return; if (P.sessionId === 0) return;   // the admin's preview keeps nothing
+    const url = (window.Session ? Session.ctx() : '') + EP + '/my/sessions/' + P.sessionId + (final === 'end' ? '/end' : '/progress');
+    try { fetch(url, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + Session.token() }, body: body() }).catch(() => { }); } catch (e) { /* the next flush sends it again */ }
+  }
+  function showSlogan(s) {
+    const el = g('slogan'); clearTimeout(SLOGAN_T); el.classList.add('hide'); if (!s || !s.slogan || s.sloganMode === 'NONE') return;
+    el.innerHTML = esc(s.slogan) + (s.sloganMode === 'HOLD' ? ' <button title="Hide" onclick="this.parentElement.classList.add(\'hide\')">&times;</button>' : ''); void el.offsetWidth; el.classList.remove('hide');
+    if (s.sloganMode !== 'HOLD') SLOGAN_T = setTimeout(() => el.classList.add('hide'), Math.max(1, s.sloganSeconds || 3) * 1000);   // AUTO: closes by itself after the set seconds
+  }
+  async function showItem(i, page) {
+    if (i < 0 || i >= ITEMS.length) return; IDX = i; PAGE = page || 1; clearTimeout(AUTO_T); const it = ITEMS[i], st = g('stage'); st.innerHTML = ''; enter();
+    g('count').textContent = (i + 1) + ' / ' + ITEMS.length; g('barI').style.width = ((i + 1) * 100 / ITEMS.length) + '%'; g('bPrev').style.visibility = i === 0 && PAGE === 1 ? 'hidden' : 'visible';
+    if (it.type === 'COVER' || it.type === 'END') { const n = it.type === 'COVER' ? P.cover : P.end; showSlogan(null); st.innerHTML = `<div class="note">${n.imageUrl ? `<img src="${esc(mediaUrl(n.imageUrl))}" alt="">` : ''}<h1>${esc(n.title)}</h1>${n.text ? `<p>${esc(n.text)}</p>` : ''}${it.type === 'END' ? `<button class="btn btn-light mt-2" onclick="closePlayer()"><i class="bi bi-check2-circle"></i> ${T('ed2.finish', 'Finish')}</button>` : `<small class="opacity-75">${T('ed2.swipe', 'Swipe or tap the arrow to start')}</small>`}</div>`; g('bNext').style.visibility = it.type === 'END' ? 'hidden' : 'visible'; setAuto(P.settings.autoNextSeconds, it.type === 'COVER'); return; }
+    const s = it.slide; g('bNext').style.visibility = 'visible'; showSlogan(s);
+    if (s.kind === 'IMAGE') { st.innerHTML = `<img src="${esc(mediaUrl(s.url))}" alt="${esc(s.title || '')}" draggable="false">`; setAuto(s.autoNextSeconds, true); }
+    else if (s.kind === 'VIDEO') { st.innerHTML = `<video src="${esc(mediaUrl(s.url))}" controls playsinline preload="metadata" controlsList="nodownload" style="background:#000"></video>`; }
+    else if (s.kind === 'PDF') await renderPdf(s, PAGE);
+  }
+  function setAuto(sec, on) { if (on && sec > 0) AUTO_T = setTimeout(next, sec * 1000); }
+  async function pdfDoc(s) {
+    if (PDFS[s.id]) return PDFS[s.id];
+    PDFS[s.id] = (async () => { if (!window.pdfjsLib) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js'; sc.onload = ok; sc.onerror = () => no(new Error('The pdf viewer could not be loaded (check the internet)')); document.head.appendChild(sc); }); pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; return pdfjsLib.getDocument({ url: mediaUrl(s.url) }).promise; })();
+    return PDFS[s.id];
+  }
+  async function renderPdf(s, page) {
+    const st = g('stage'); try {
+      const doc = await pdfDoc(s); s.pages = doc.numPages; page = Math.max(1, Math.min(doc.numPages, page)); if (page !== PAGE) { PAGE = page; enter(); }
+      const pg = await doc.getPage(page); if (ITEMS[IDX].slide !== s || PAGE !== page) return;   // the user already moved on
+      const box = st.getBoundingClientRect(), vp0 = pg.getViewport({ scale: 1 }), fit = Math.min(box.width / vp0.width, box.height / vp0.height), dpr = Math.min(window.devicePixelRatio || 1, 3), vp = pg.getViewport({ scale: fit * dpr });
+      const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); c.style.width = Math.floor(vp0.width * fit) + 'px'; c.style.height = Math.floor(vp0.height * fit) + 'px'; st.innerHTML = ''; st.appendChild(c);
+      await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise; g('count').textContent = (IDX + 1) + ' / ' + ITEMS.length + '  ·  ' + T('ed2.page', 'page') + ' ' + page + '/' + doc.numPages;
+    } catch (e) { st.innerHTML = `<div class="msg">${esc(e.message)}</div>`; }
+  }
+  function next() { const it = ITEMS[IDX]; if (it.type === 'SLIDE' && it.slide.kind === 'PDF' && it.slide.pages && PAGE < it.slide.pages) { showItem(IDX, PAGE + 1); return; } if (IDX < ITEMS.length - 1) showItem(IDX + 1, 1); showCtl(); }
+  function prev() { const it = ITEMS[IDX]; if (it.type === 'SLIDE' && it.slide.kind === 'PDF' && PAGE > 1) { showItem(IDX, PAGE - 1); return; } if (IDX > 0) { const p = ITEMS[IDX - 1]; showItem(IDX - 1, p.type === 'SLIDE' && p.slide.kind === 'PDF' && p.slide.pages ? p.slide.pages : 1); } showCtl(); }
+  window.closePlayer = function (silent) {
+    clearInterval(TICK); clearTimeout(SLOGAN_T); clearTimeout(AUTO_T); clearTimeout(HIDE_T); document.removeEventListener('keydown', onKey); window.removeEventListener('resize', onResize); window.removeEventListener('orientationchange', onResize); window.removeEventListener('pagehide', onHide);
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => { }); const total = Object.values(ACC).reduce((a, v) => a + v.seconds, 0);
+    if (P && !ENDED) { ENDED = true; flush('end'); } g('player').classList.add('d-none'); g('player').innerHTML = ''; document.documentElement.style.overflow = '';
+    if (EMBED) { try { parent.postMessage({ type: 'edetail-closed', sessionId: P ? P.sessionId : 0, totalSeconds: total }, location.origin); } catch (e) { /* standalone */ } } else { loadHistory(); }
+  };
+
+</script>
+</body>
+</html>
