@@ -117,32 +117,32 @@
   const T = (k, en) => (window.I18n ? I18n.t(k, en) : en);
   const EP = '/api/edetail', esc = (v) => SFA.esc(v == null ? '' : v), g = (i) => document.getElementById(i);
   const QP = new URLSearchParams(location.search), EMBED = QP.get('embed') === '1';
-  let LIST = null, PRES = null, CLIENTS = [], CLIENT = null, P = null, ITEMS = [], IDX = 0, PAGE = 1, PDFS = {}, ACC = {}, CUR = null, TICK = null, SLOGAN_T = null, AUTO_T = null, HIDE_T = null, N = 0, ENDED = false, SW = null, RZ = null;
+  let LIST = null, SELP = [], CLIENTS = [], CLIENT = null, P = null, ITEMS = [], IDX = 0, PAGE = 1, PDFS = {}, ACC = {}, CUR = null, TICK = null, SLOGAN_T = null, AUTO_T = null, HIDE_T = null, N = 0, ENDED = false, SW = null, RZ = null;
   const dt = (d) => d ? String(d).replace('T', ' ').substring(0, 16) : '';
   const fmt = (s) => s == null ? '-' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   const mediaUrl = (u) => (window.Session ? Session.ctx() : '') + u;
   window.pageInit = async function () {
-    if (QP.get('pid') && EMBED) { await startSession({ presentationId: Number(QP.get('pid')), source: QP.get('source') || 'CHECKIN', clientKind: Number(QP.get('clientKind') || 0), clientId: QP.get('clientId') || null, clientName: QP.get('clientName') || null, dcrDate: QP.get('dcrDate') || null }); return; }
+    if (QP.get('pid') && EMBED) { const ids = QP.get('pid').split(',').map(Number); await startSession({ presentationId: ids[0], presentationIds: ids, source: QP.get('source') || 'CHECKIN', clientKind: Number(QP.get('clientKind') || 0), clientId: QP.get('clientId') || null, clientName: QP.get('clientName') || null, dcrDate: QP.get('dcrDate') || null }); return; }
     try { LIST = await Api.get(EP + '/my/presentations'); } catch (e) { SFA.toast(e.message, false); return; }
     g('restrictNote').textContent = LIST.restricted ? T('ed2.onlyGiven', 'You see only the visuals given to you') : T('ed2.allVisuals', 'All visuals');
     if (!LIST.directShow) { g('vChoose').innerHTML = `<div class="alert alert-warning">${T('ed2.directOff', 'Showing a visual outside a client check-in is switched off. Open it from the client check-in of the DCR.')}</div>`; return; }
-    drawCards(); loadClients(); loadHistory(); if (QP.get('pid')) pickVisual(Number(QP.get('pid')));
+    drawCards(); loadClients(); loadHistory(); if (QP.get('pid')) QP.get('pid').split(',').forEach(x => pickVisual(Number(x)));
   };
   // ---------------------------------------------------------------- choose a visual and a client
   function drawCards() {
-    g('pcards').innerHTML = LIST.rows.length ? LIST.rows.map(r => `<div class="col-12 col-md-6 col-xl-4"><div class="pcard ${PRES === r.id ? 'on' : ''}" onclick="pickVisual(${r.id})"><b>${esc(r.title)}</b><small class="text-muted">${esc(r.product || '')}${r.product ? ' · ' : ''}${r.slides} ${T('ed2.slides', 'slides')}</small><small>${esc(r.description || '')}</small></div></div>`).join('')
+    g('pcards').innerHTML = LIST.rows.length ? LIST.rows.map(r => `<div class="col-12 col-md-6 col-xl-4"><div class="pcard ${SELP.includes(r.id) ? 'on' : ''}" onclick="pickVisual(${r.id})"><b><i class="bi ${SELP.includes(r.id) ? 'bi-check-square-fill text-primary' : 'bi-square'}"></i> ${esc(r.title)}</b><small class="text-muted">${r.slides} ${T('ed2.slides', 'slides')}</small><small>${esc(r.description || '')}</small></div></div>`).join('')
       : `<div class="col-12 text-muted">${T('ed2.noVisual', 'No visual is available for you yet')}</div>`;
   }
-  window.pickVisual = function (id) { PRES = id; drawCards(); };
+  window.pickVisual = function (id) { const i = SELP.indexOf(id); if (i >= 0) SELP.splice(i, 1); else SELP.push(id); drawCards(); };
   async function loadClients() { try { const o = await Api.get('/api/dcr/options', { noLoader: true }); CLIENTS = (o.clients || []).map(c => ({ id: c.id, name: c.name, code: c.code || '' })); } catch (e) { CLIENTS = []; } }
   const cinp = () => g('cq');
   document.addEventListener('click', (e) => { if (!e.target.closest('#cpk')) g('cdd').classList.add('d-none'); });
   window.addEventListener('DOMContentLoaded', () => { });
   setTimeout(function wire() { const i = g('cq'); if (!i) return setTimeout(wire, 300); const show = () => { const q = i.value.trim().toLowerCase(); const l = CLIENTS.filter(c => !q || (c.name + ' ' + c.code).toLowerCase().includes(q)).slice(0, 40); g('cdd').innerHTML = l.map((c, k) => `<div data-i="${k}">${esc(c.name)} <small class="text-muted">${esc(c.code)}</small></div>`).join('') || `<div class="text-muted">-</div>`; g('cdd').classList.remove('d-none'); g('cdd').onclick = (ev) => { const d = ev.target.closest('div[data-i]'); if (!d) return; CLIENT = l[+d.dataset.i]; g('cname').value = ''; i.value = ''; g('cdd').classList.add('d-none'); g('cchosen').innerHTML = `<span class="badge text-bg-primary">${esc(CLIENT.name)} <a href="#" class="text-white text-decoration-none" onclick="CLIENT=null;this.parentElement.remove();return false">&times;</a></span>`; }; }; i.onfocus = show; i.oninput = show; g('cname').oninput = () => { if (g('cname').value) { CLIENT = null; g('cchosen').innerHTML = ''; } }; }, 500);
   window.startFromChoice = async function () {
-    if (!PRES) { SFA.toast(T('ed2.pickFirst', 'Choose the visual first'), false); return; }
-    const name = g('cname').value.trim(); if (!CLIENT && !name) { SFA.toast(T('ed2.clientFirst', 'Choose the client or type his name'), false); return; }
-    await startSession({ presentationId: PRES, source: 'DIRECT', clientKind: CLIENT ? 1 : 2, clientId: CLIENT ? CLIENT.id : null, clientName: CLIENT ? CLIENT.name : name });
+    if (!SELP.length) { SFA.toast(T('ed2.pickFirst', 'Choose at least one brand first'), false); return; }
+    const name = g('cname').value.trim();   // the client is optional: without one the showing is saved with no client
+    await startSession({ presentationId: SELP[0], presentationIds: SELP.slice(), source: 'DIRECT', clientKind: CLIENT ? 1 : (name ? 2 : 0), clientId: CLIENT ? CLIENT.id : null, clientName: CLIENT ? CLIENT.name : (name || null) });
   };
   async function loadHistory() {
     try { const l = await Api.get(EP + '/my/history', { noLoader: true }); g('hist').innerHTML = l.length ? `<div class="table-responsive"><table class="table table-sm table-striped"><thead><tr><th>${T('lms.date', 'Date')}</th><th>${T('ed2.visual', 'Visual')}</th><th>${T('ed2.client', 'Client')}</th><th>${T('ed2.source', 'From')}</th><th class="text-end">${T('ed2.time', 'Time')}</th><th class="text-end">${T('ed2.slidesSeen', 'Slides seen')}</th></tr></thead><tbody>${l.map(r => `<tr><td>${esc(dt(r.startedAt))}</td><td>${esc(r.presentation)}</td><td>${esc(r.client)}</td><td>${r.source === 'CHECKIN' ? T('ed2.checkin', 'Check-in') : T('ed2.direct', 'Direct')}</td><td class="text-end">${fmt(r.totalSeconds)}</td><td class="text-end">${r.slidesSeen}</td></tr>`).join('')}</tbody></table></div>` : `<div class="text-muted">${T('ed2.noHistory', 'Nothing shown yet')}</div>`; } catch (e) { /* none */ }

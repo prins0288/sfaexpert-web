@@ -36,12 +36,14 @@ public class EdetailMediaController {
         TenantContext.setCompanyCode(g.company());   // this path is outside the login filter: the tenant comes from the token
         try {
             String path, type;
-            if (what.equals("cover") || what.equals("end")) {
-                Map<String, Object> p = jdbc.queryForList("SELECT " + what + "_image_path AS path, " + what + "_image_type AS type FROM edetail_presentation WHERE id = ?", g.presentationId()).stream().findFirst().orElse(null);
+            if (what.startsWith("cover-") || what.startsWith("end-")) {
+                String col = what.startsWith("cover-") ? "cover" : "end"; long pid; try { pid = Long.parseLong(what.substring(what.indexOf('-') + 1)); } catch (NumberFormatException e) { return ResponseEntity.notFound().build(); }
+                if (!g.presentationIds().contains(pid)) return ResponseEntity.notFound().build();
+                Map<String, Object> p = jdbc.queryForList("SELECT " + col + "_image_path AS path, " + col + "_image_type AS type FROM edetail_presentation WHERE id = ?", pid).stream().findFirst().orElse(null);
                 if (p == null || p.get("path") == null) return ResponseEntity.notFound().build(); path = (String) p.get("path"); type = (String) p.get("type");
             } else {
                 long sid; try { sid = Long.parseLong(what); } catch (NumberFormatException e) { return ResponseEntity.notFound().build(); }
-                List<Map<String, Object>> l = jdbc.queryForList("SELECT file_path, file_type FROM edetail_slide WHERE id = ? AND presentation_id = ?", sid, g.presentationId()); if (l.isEmpty()) return ResponseEntity.notFound().build();
+                List<Map<String, Object>> l = jdbc.queryForList("SELECT file_path, file_type, presentation_id FROM edetail_slide WHERE id = ?", sid); if (l.isEmpty() || !g.presentationIds().contains(((Number) l.get(0).get("presentation_id")).longValue())) return ResponseEntity.notFound().build();
                 path = (String) l.get(0).get("file_path"); type = (String) l.get(0).get("file_type");
             }
             Path file = storage.pathOf(g.company(), path); if (!Files.isRegularFile(file)) return ResponseEntity.notFound().build();

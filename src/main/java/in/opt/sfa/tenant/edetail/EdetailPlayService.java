@@ -36,7 +36,7 @@ public class EdetailPlayService {
         String me = me(); Map<String, Object> o = new LinkedHashMap<>(); Map<String, String> st = admin.settings();
         try {
             o.put("restricted", jdbc.queryForObject("SELECT COUNT(*) FROM edetail_assign WHERE emp_id = ?", Integer.class, me) > 0);
-            o.put("rows", jdbc.queryForList("SELECT p.id, p.title, p.description, i.item_name AS product, (SELECT COUNT(*) FROM edetail_slide s WHERE s.presentation_id = p.id AND s.is_active = 1) AS slides FROM edetail_presentation p LEFT JOIN item_master i ON i.id = p.item_id WHERE p.is_active = 1 AND EXISTS (SELECT 1 FROM edetail_slide s WHERE s.presentation_id = p.id AND s.is_active = 1)" + allowedWhere(me) + " ORDER BY p.title"));
+            o.put("rows", jdbc.queryForList("SELECT p.id, p.title, p.description, p.title AS brand, (SELECT COUNT(*) FROM edetail_slide s WHERE s.presentation_id = p.id AND s.is_active = 1) AS slides FROM edetail_presentation p WHERE p.is_global = 0 AND p.is_active = 1 AND EXISTS (SELECT 1 FROM edetail_slide s WHERE s.presentation_id = p.id AND s.is_active = 1)" + allowedWhere(me) + " ORDER BY p.title"));
         } catch (org.springframework.dao.DataAccessException e) { throw new IllegalStateException("The e-detailing tables are missing - run migration 140_edetailing.sql"); }
         o.put("directShow", "Y".equals(st.get("DIRECT_SHOW")));
         return o;
@@ -50,7 +50,11 @@ public class EdetailPlayService {
         String me = me(); long pid = Long.parseLong(String.valueOf(b.get("presentationId"))); boolean preview = TeamScope.isAdmin() && Boolean.TRUE.equals(b.get("preview"));   // the admin looks at a presentation: nothing is recorded
         String source = String.valueOf(b.getOrDefault("source", "DIRECT")).toUpperCase(); if (!List.of("CHECKIN", "DIRECT").contains(source)) throw new IllegalArgumentException("Unknown source");
         Map<String, String> st = admin.settings(); if (!preview && "DIRECT".equals(source) && !yes(st.get("DIRECT_SHOW"))) throw new IllegalStateException("Showing a visual outside a client check-in is switched off by the administrator");
-        Map<String, Object> p = jdbc.queryForList("SELECT p.*, i.item_name FROM edetail_presentation p LEFT JOIN item_master i ON i.id = p.item_id WHERE p.id = ?" + (preview ? "" : " AND p.is_active = 1" + allowedWhere(me)), pid).stream().findFirst().orElseThrow(() -> new ForbiddenException("This presentation is not available for you"));
+        List<Long> ids = new ArrayList<>(); if (b.get("presentationIds") instanceof List<?> l) for (Object x : l) { long v = Long.parseLong(String.valueOf(x)); if (!ids.contains(v)) ids.add(v); } else ids.add(pid);
+        if (ids.isEmpty() || ids.size() > 20) throw new IllegalArgumentException("Choose the brand(s) to show");
+        List<Map<String, Object>> brands = new ArrayList<>();   // the chosen brands in the order chosen
+        for (long id : ids) brands.add(jdbc.queryForList("SELECT p.* FROM edetail_presentation p WHERE p.id = ? AND p.is_global = 0" + (preview ? "" : " AND p.is_active = 1" + allowedWhere(me)), id).stream().findFirst().orElseThrow(() -> new ForbiddenException("This brand is not available for you")));
+        Map<String, Object> p = brands.get(0);
         int kind = b.get("clientKind") == null ? 0 : Integer.parseInt(String.valueOf(b.get("clientKind"))); if (kind < 0 || kind > 2) throw new IllegalArgumentException("Unknown client type");
         Long clientId = b.get("clientId") == null || b.get("clientId").toString().isBlank() ? null : Long.valueOf(b.get("clientId").toString()); String clientName = b.get("clientName") == null ? null : b.get("clientName").toString().trim();
         if (kind == 1) { if (clientId == null) throw new IllegalArgumentException("Choose the client"); clientName = jdbc.queryForList("SELECT client_name FROM client_master WHERE id = ?", String.class, clientId).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Client not found")); }
@@ -60,21 +64,33 @@ public class EdetailPlayService {
         else if (kind == 0 && "CHECKIN".equals(source)) throw new IllegalArgumentException("A check-in showing needs the client");
         String device = b.get("device") == null ? null : b.get("device").toString(); if (device != null && device.length() > 150) device = device.substring(0, 150);
         java.sql.Date dcrDate = b.get("dcrDate") == null || b.get("dcrDate").toString().isBlank() ? null : java.sql.Date.valueOf(b.get("dcrDate").toString());
-        long sid = 0; if (!preview) { jdbc.update("INSERT INTO edetail_session (emp_id, presentation_id, presentation_title, client_kind, client_id, client_name, source, dcr_date, device) VALUES (?,?,?,?,?,?,?,?,?)", me, pid, p.get("title"), kind, clientId, clientName, source, dcrDate, device);
+        String titles = brands.stream().map(x -> String.valueOf(x.get("title"))).collect(java.util.stream.Collectors.joining(", "));
+        long sid = 0; if (!preview) { jdbc.update("INSERT INTO edetail_session (emp_id, presentation_id, presentation_title, presentation_ids, client_kind, client_id, client_name, source, dcr_date, device) VALUES (?,?,?,?,?,?,?,?,?,?)", me, ((Number) p.get("id")).longValue(), titles.length() > 200 ? titles.substring(0, 200) : titles, ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")), kind, clientId, clientName, source, dcrDate, device);
         sid = jdbc.queryForObject("SELECT MAX(id) FROM edetail_session WHERE emp_id = ?", Long.class, me); }
-        String token = media.issue(TenantContext.getCompanyCode(), pid, me); String base = "/api/public/edetail/media/" + token + "/";
-        Map<String, Object> o = new LinkedHashMap<>(); o.put("sessionId", sid); o.put("title", p.get("title")); o.put("product", p.get("item_name")); o.put("clientName", clientName);
+        Map<String, Object> glob = jdbc.queryForList("SELECT * FROM edetail_presentation WHERE is_global = 1 ORDER BY id LIMIT 1").stream().findFirst().orElse(null);
+        Set<Long> allowedIds = new HashSet<>(ids); if (glob != null) allowedIds.add(((Number) glob.get("id")).longValue());
+        String token = media.issue(TenantContext.getCompanyCode(), allowedIds, me); String base = "/api/public/edetail/media/" + token + "/";
+        Map<String, Object> o = new LinkedHashMap<>(); o.put("sessionId", sid); o.put("title", titles); o.put("clientName", clientName);
         Map<String, Object> cfg = new LinkedHashMap<>(); cfg.put("sloganMode", st.get("SLOGAN_MODE")); cfg.put("sloganSeconds", Integer.parseInt(st.get("SLOGAN_SECONDS"))); cfg.put("autoNextSeconds", Integer.parseInt(st.get("AUTO_NEXT_SECONDS"))); o.put("settings", cfg);
-        boolean cover = p.get("cover_enabled") == null ? yes(st.get("COVER_DEFAULT")) : flag(p.get("cover_enabled")), end = p.get("end_enabled") == null ? yes(st.get("END_DEFAULT")) : flag(p.get("end_enabled"));
-        o.put("cover", note(cover, p.get("cover_title") == null ? p.get("title") : p.get("cover_title"), p.get("cover_text"), p.get("cover_image_path") != null ? base + "cover" : null));
-        o.put("end", note(end, p.get("end_title") == null ? "Thank you" : p.get("end_title"), p.get("end_text"), p.get("end_image_path") != null ? base + "end" : null));
+        o.put("cover", noteFor("cover", brands, glob, st, titles, base)); o.put("end", noteFor("end", brands, glob, st, titles, base));
         List<Map<String, Object>> slides = new ArrayList<>();
-        for (Map<String, Object> s : jdbc.queryForList("SELECT id, kind, title, file_type, slogan, slogan_mode, slogan_seconds, auto_next_seconds FROM edetail_slide WHERE presentation_id = ? AND is_active = 1 ORDER BY sort_order, id", pid)) {
-            Map<String, Object> m = new LinkedHashMap<>(); m.put("id", s.get("id")); m.put("kind", s.get("kind")); m.put("title", s.get("title")); m.put("type", s.get("file_type")); m.put("url", base + s.get("id")); m.put("slogan", s.get("slogan"));
+        for (Map<String, Object> br : brands) for (Map<String, Object> s : jdbc.queryForList("SELECT id, kind, title, file_type, slogan, slogan_mode, slogan_seconds, auto_next_seconds FROM edetail_slide WHERE presentation_id = ? AND is_active = 1 ORDER BY sort_order, id", br.get("id"))) {
+            Map<String, Object> m = new LinkedHashMap<>(); m.put("id", s.get("id")); m.put("kind", s.get("kind")); m.put("title", s.get("title")); m.put("brand", br.get("title")); m.put("type", s.get("file_type")); m.put("url", base + s.get("id")); m.put("slogan", s.get("slogan"));
             m.put("sloganMode", s.get("slogan_mode") == null ? st.get("SLOGAN_MODE") : s.get("slogan_mode")); m.put("sloganSeconds", s.get("slogan_seconds") == null ? Integer.parseInt(st.get("SLOGAN_SECONDS")) : s.get("slogan_seconds")); m.put("autoNextSeconds", s.get("auto_next_seconds") == null ? Integer.parseInt(st.get("AUTO_NEXT_SECONDS")) : s.get("auto_next_seconds")); slides.add(m);
         }
         if (slides.isEmpty()) throw new IllegalStateException("This presentation has no slide yet");
         o.put("slides", slides); return o;
+    }
+    private static boolean hasOwn(Map<String, Object> r, String c) { return r != null && (r.get(c + "_enabled") != null || r.get(c + "_title") != null || r.get(c + "_text") != null || r.get(c + "_image_path") != null); }
+    /** Which cover / end note is shown: one brand -> its own note when it has one, else the global one; several brands -> the global note (when it has none, the first brand that has its own). */
+    private Map<String, Object> noteFor(String c, List<Map<String, Object>> brands, Map<String, Object> glob, Map<String, String> st, String titles, String base) {
+        Map<String, Object> src = null;
+        if (brands.size() == 1) src = hasOwn(brands.get(0), c) ? brands.get(0) : glob;
+        else { src = hasOwn(glob, c) ? glob : brands.stream().filter(x -> hasOwn(x, c)).findFirst().orElse(null); }
+        boolean on = src == null || src.get(c + "_enabled") == null ? yes(st.get(c.equals("cover") ? "COVER_DEFAULT" : "END_DEFAULT")) : flag(src.get(c + "_enabled"));
+        Object title = src == null || src.get(c + "_title") == null ? (c.equals("cover") ? titles : "Thank you") : src.get(c + "_title");
+        String image = src != null && src.get(c + "_image_path") != null ? base + c + "-" + src.get("id") : null;
+        return note(on, title, src == null ? null : src.get(c + "_text"), image);
     }
     private static Map<String, Object> note(boolean on, Object title, Object text, String image) { Map<String, Object> m = new LinkedHashMap<>(); m.put("enabled", on); m.put("title", title); m.put("text", text); m.put("imageUrl", image); return m; }
 
@@ -87,7 +103,7 @@ public class EdetailPlayService {
         if (sid == 0) return Map.of("ok", true);   // a preview by the admin: nothing is kept
         Map<String, Object> s = ownSession(sid); long pid = ((Number) s.get("presentation_id")).longValue();
         if (flag(s.get("ended")) && !finish) return Map.of("ok", true);   // a late message after the end changes nothing
-        Set<Long> valid = new HashSet<>(jdbc.queryForList("SELECT id FROM edetail_slide WHERE presentation_id = ?", Long.class, pid));
+        Set<Long> valid = new HashSet<>(jdbc.queryForList("SELECT id FROM edetail_slide WHERE presentation_id = ? OR FIND_IN_SET(presentation_id, ?)", Long.class, pid, s.get("presentation_ids") == null ? "" : s.get("presentation_ids")));
         if (b.get("views") instanceof List<?> l) for (Object o : l) {
             Map<String, Object> v = (Map<String, Object>) o; String label = String.valueOf(v.getOrDefault("label", "SLIDE")).toUpperCase(); if (!List.of("COVER", "SLIDE", "END").contains(label)) continue;
             long slideId = "SLIDE".equals(label) ? Long.parseLong(String.valueOf(v.get("slideId"))) : 0; if ("SLIDE".equals(label) && !valid.contains(slideId)) continue;

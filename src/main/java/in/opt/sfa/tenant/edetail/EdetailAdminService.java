@@ -35,6 +35,11 @@ public class EdetailAdminService {
         if (o == null || o.toString().isBlank()) return dflt;
         try { int v = Integer.parseInt(o.toString().trim()); if (v < min || v > max) throw new NumberFormatException(); return v; } catch (NumberFormatException e) { throw new IllegalArgumentException(what + " must be a number from " + min + " to " + max); }
     }
+    /** The id of the GLOBAL notes row (made when missing): its cover / end note are used by the brands that have none of their own, and by a showing of several brands. */
+    long globalId() {
+        List<Long> l = jdbc.queryForList("SELECT id FROM edetail_presentation WHERE is_global = 1 ORDER BY id LIMIT 1", Long.class); if (!l.isEmpty()) return l.get(0);
+        jdbc.update("INSERT INTO edetail_presentation (title, is_global, is_active) VALUES ('Global notes', 1, 1)"); return jdbc.queryForObject("SELECT MAX(id) FROM edetail_presentation", Long.class);
+    }
     private void tables() { try { jdbc.queryForObject("SELECT COUNT(*) FROM edetail_presentation WHERE 1 = 0", Integer.class); } catch (org.springframework.dao.DataAccessException e) { throw new IllegalStateException("The e-detailing tables are missing - run migration 140_edetailing.sql"); } }
 
     // ------------------------------------------------------------------ settings
@@ -60,16 +65,17 @@ public class EdetailAdminService {
     @Transactional(transactionManager = "tenantTransactionManager", readOnly = true)
     public Map<String, Object> list() {
         Authz.requireRole("ADMIN"); tables(); Map<String, Object> o = new LinkedHashMap<>();
-        o.put("rows", jdbc.queryForList("SELECT p.id, p.title, p.description, p.item_id AS itemId, i.item_name AS product, p.is_active AS active, (SELECT COUNT(*) FROM edetail_slide s WHERE s.presentation_id = p.id AND s.is_active = 1) AS slides, (SELECT COUNT(*) FROM edetail_assign a WHERE a.presentation_id = p.id) AS assigned, (SELECT COUNT(*) FROM edetail_session x WHERE x.presentation_id = p.id) AS showings FROM edetail_presentation p LEFT JOIN item_master i ON i.id = p.item_id ORDER BY p.title"));
+        o.put("rows", jdbc.queryForList("SELECT p.id, p.title, p.brand_id AS brandId, p.description, p.is_active AS active, (SELECT COUNT(*) FROM edetail_slide s WHERE s.presentation_id = p.id AND s.is_active = 1) AS slides, (SELECT COUNT(*) FROM edetail_assign a WHERE a.presentation_id = p.id) AS assigned, (SELECT COUNT(*) FROM edetail_session x WHERE x.presentation_id = p.id OR FIND_IN_SET(p.id, x.presentation_ids)) AS showings FROM edetail_presentation p WHERE p.is_global = 0 ORDER BY p.title"));
+        o.put("globalId", globalId());
         o.put("settings", settings());
-        o.put("products", jdbc.queryForList("SELECT id, item_name AS name FROM item_master WHERE status = 1 ORDER BY item_name"));
+        o.put("brands", jdbc.queryForList("SELECT id, brand_name AS name FROM brand_master WHERE status = 1 ORDER BY brand_name"));
         return o;
     }
 
     @Transactional(transactionManager = "tenantTransactionManager", readOnly = true)
     public Map<String, Object> get(long id) {
         Authz.requireRole("ADMIN"); tables();
-        Map<String, Object> p = jdbc.queryForList("SELECT id, title, description, item_id AS itemId, cover_enabled AS coverEnabled, cover_title AS coverTitle, cover_text AS coverText, (cover_image_path IS NOT NULL) AS hasCoverImage, end_enabled AS endEnabled, end_title AS endTitle, end_text AS endText, (end_image_path IS NOT NULL) AS hasEndImage, is_active AS active FROM edetail_presentation WHERE id = ?", id).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Presentation not found"));
+        Map<String, Object> p = jdbc.queryForList("SELECT id, title, description, cover_enabled AS coverEnabled, cover_title AS coverTitle, cover_text AS coverText, (cover_image_path IS NOT NULL) AS hasCoverImage, brand_id AS brandId, is_global AS isGlobal, end_enabled AS endEnabled, end_title AS endTitle, end_text AS endText, (end_image_path IS NOT NULL) AS hasEndImage, is_active AS active FROM edetail_presentation WHERE id = ?", id).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Presentation not found"));
         Map<String, Object> o = new LinkedHashMap<>(p);
         o.put("slides", jdbc.queryForList("SELECT id, sort_order AS sortOrder, kind, title, file_name AS fileName, file_type AS fileType, file_size AS fileSize, slogan, slogan_mode AS sloganMode, slogan_seconds AS sloganSeconds, auto_next_seconds AS autoNextSeconds, is_active AS active FROM edetail_slide WHERE presentation_id = ? ORDER BY sort_order, id", id));
         o.put("settings", settings());
@@ -79,13 +85,20 @@ public class EdetailAdminService {
     @Transactional(transactionManager = "tenantTransactionManager")
     public Map<String, Object> save(Map<String, Object> b) {
         Authz.requireRole("ADMIN"); tables();
-        String title = s(b.get("title")); if (title == null || title.length() > 200) throw new IllegalArgumentException("Give the presentation a title (up to 200 characters)");
-        Long item = b.get("itemId") == null || b.get("itemId").toString().isBlank() ? null : Long.valueOf(b.get("itemId").toString());
+        Long brand = b.get("brandId") == null || b.get("brandId").toString().isBlank() ? null : Long.valueOf(b.get("brandId").toString());
+        Long id = b.get("id") == null || b.get("id").toString().isBlank() ? null : Long.valueOf(b.get("id").toString());
+        boolean global = id != null && jdbc.queryForObject("SELECT COUNT(*) FROM edetail_presentation WHERE id = ? AND is_global = 1", Integer.class, id) > 0;
+        String title;
+        if (global) title = "Global notes";
+        else if (id == null) {
+            if (brand == null) throw new IllegalArgumentException("Choose the brand");
+            title = jdbc.queryForList("SELECT brand_name FROM brand_master WHERE id = ?", String.class, brand).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Brand not found"));
+            if (jdbc.queryForObject("SELECT COUNT(*) FROM edetail_presentation WHERE brand_id = ? AND is_global = 0", Integer.class, brand) > 0) throw new IllegalArgumentException("This brand already has its visuals - open it from the list");
+        } else title = jdbc.queryForList("SELECT title FROM edetail_presentation WHERE id = ?", String.class, id).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Presentation not found"));
         Boolean cover = tri(b.get("coverEnabled")), end = tri(b.get("endEnabled")); boolean active = !"false".equalsIgnoreCase(String.valueOf(b.getOrDefault("active", true)));
         String[] t = {limit(b.get("description"), 1000, "Description"), limit(b.get("coverTitle"), 200, "Cover title"), limit(b.get("coverText"), 1000, "Cover note"), limit(b.get("endTitle"), 200, "End title"), limit(b.get("endText"), 1000, "End note")};
-        Long id = b.get("id") == null || b.get("id").toString().isBlank() ? null : Long.valueOf(b.get("id").toString());
-        if (id == null) { jdbc.update("INSERT INTO edetail_presentation (title, description, item_id, cover_enabled, cover_title, cover_text, end_enabled, end_title, end_text, is_active, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)", title, t[0], item, cover, t[1], t[2], end, t[3], t[4], active ? 1 : 0, TeamScope.me()); id = jdbc.queryForObject("SELECT MAX(id) FROM edetail_presentation", Long.class); }
-        else if (jdbc.update("UPDATE edetail_presentation SET title = ?, description = ?, item_id = ?, cover_enabled = ?, cover_title = ?, cover_text = ?, end_enabled = ?, end_title = ?, end_text = ?, is_active = ?, updated_at = NOW() WHERE id = ?", title, t[0], item, cover, t[1], t[2], end, t[3], t[4], active ? 1 : 0, id) == 0) throw new IllegalArgumentException("Presentation not found");
+        if (id == null) { jdbc.update("INSERT INTO edetail_presentation (title, description, brand_id, cover_enabled, cover_title, cover_text, end_enabled, end_title, end_text, is_active, created_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)", title, t[0], brand, cover, t[1], t[2], end, t[3], t[4], active ? 1 : 0, TeamScope.me()); id = jdbc.queryForObject("SELECT MAX(id) FROM edetail_presentation", Long.class); }
+        else if (jdbc.update("UPDATE edetail_presentation SET description = ?, cover_enabled = ?, cover_title = ?, cover_text = ?, end_enabled = ?, end_title = ?, end_text = ?, is_active = ?, updated_at = NOW() WHERE id = ?", t[0], cover, t[1], t[2], end, t[3], t[4], active ? 1 : 0, id) == 0) throw new IllegalArgumentException("Presentation not found");
         return Map.of("id", id);
     }
     private static Boolean tri(Object o) { return o == null || o.toString().isBlank() || "null".equals(o.toString()) ? null : "true".equalsIgnoreCase(o.toString()) || "1".equals(o.toString()) || "Y".equalsIgnoreCase(o.toString()); }
@@ -94,7 +107,8 @@ public class EdetailAdminService {
     @Transactional(transactionManager = "tenantTransactionManager")
     public void delete(long id) {
         Authz.requireRole("ADMIN");
-        if (jdbc.queryForObject("SELECT COUNT(*) FROM edetail_session WHERE presentation_id = ?", Integer.class, id) > 0) throw new IllegalStateException("This presentation has been shown to clients - switch it off instead of deleting it");
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM edetail_presentation WHERE id = ? AND is_global = 1", Integer.class, id) > 0) throw new IllegalStateException("The global notes cannot be deleted - clear their text instead");
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM edetail_session WHERE presentation_id = ? OR FIND_IN_SET(?, presentation_ids)", Integer.class, id, id) > 0) throw new IllegalStateException("This presentation has been shown to clients - switch it off instead of deleting it");
         for (String path : jdbc.queryForList("SELECT file_path FROM edetail_slide WHERE presentation_id = ?", String.class, id)) removeFile(path);
         for (Map<String, Object> r : jdbc.queryForList("SELECT cover_image_path, end_image_path FROM edetail_presentation WHERE id = ?", id)) { removeFile((String) r.get("cover_image_path")); removeFile((String) r.get("end_image_path")); }
         jdbc.update("DELETE FROM edetail_presentation WHERE id = ?", id);
