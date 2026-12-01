@@ -14,7 +14,9 @@ public class EdetailReportService {
     private final JdbcTemplate jdbc;
     private final TeamScope scope;
 
-    public EdetailReportService(JdbcTemplate jdbc, TeamScope scope) { this.jdbc = jdbc; this.scope = scope; }
+    private final EdetailMedia media;
+
+    public EdetailReportService(JdbcTemplate jdbc, TeamScope scope, EdetailMedia media) { this.jdbc = jdbc; this.scope = scope; this.media = media; }
 
     private static String s(Object o) { return o == null || o.toString().isBlank() ? null : o.toString().trim(); }
 
@@ -70,7 +72,11 @@ public class EdetailReportService {
         Map<String, Object> x = jdbc.queryForList("SELECT x.*, e.emp_code, e.emp_name FROM edetail_session x JOIN emp_detail e ON e.emp_id = x.emp_id WHERE x.id = ?", id).stream().findFirst().orElseThrow(() -> new IllegalArgumentException("Not found"));
         scope.require(TeamScope.Scope.TEAM_SELF, (String) x.get("emp_id"), "This employee is not in your team");
         Map<String, Object> o = new LinkedHashMap<>(); o.put("id", id); o.put("empName", x.get("emp_name")); o.put("empCode", x.get("emp_code")); o.put("presentation", x.get("presentation_title")); o.put("client", x.get("client_name")); o.put("clientKind", x.get("client_kind")); o.put("source", x.get("source")); o.put("startedAt", x.get("started_at")); o.put("endedAt", x.get("ended_at")); o.put("totalSeconds", x.get("total_seconds")); o.put("slidesSeen", x.get("slides_seen")); o.put("ended", x.get("ended")); o.put("device", x.get("device"));
-        o.put("views", jdbc.queryForList("SELECT v.label, v.page_no AS pageNo, v.seconds, v.opens, s.kind, COALESCE(s.title, s.file_name, CASE v.label WHEN 'COVER' THEN 'Cover note' WHEN 'END' THEN 'End note' ELSE 'Slide' END) AS slide, s.sort_order AS sortOrder FROM edetail_slide_view v LEFT JOIN edetail_slide s ON s.id = v.slide_id WHERE v.session_id = ? ORDER BY FIELD(v.label,'COVER','SLIDE','END'), s.sort_order, v.page_no", id));
+        List<Map<String, Object>> views = jdbc.queryForList("SELECT v.label, v.page_no AS pageNo, v.seconds, v.opens, s.id AS slideId, s.presentation_id AS presId, p.title AS brand, s.kind, s.file_name AS fileName, COALESCE(s.title, s.file_name, CASE v.label WHEN 'COVER' THEN 'Cover note' WHEN 'END' THEN 'End note' ELSE 'Slide' END) AS slide, s.sort_order AS sortOrder FROM edetail_slide_view v LEFT JOIN edetail_slide s ON s.id = v.slide_id LEFT JOIN edetail_presentation p ON p.id = s.presentation_id WHERE v.session_id = ? ORDER BY FIELD(v.label,'COVER','SLIDE','END'), p.title, s.sort_order, v.page_no", id);
+        // the admin / manager can open every slide of the showing: a short-lived media token for the brands of these slides
+        Set<Long> pres = new HashSet<>(); for (Map<String, Object> v : views) if (v.get("presId") != null) pres.add(((Number) v.get("presId")).longValue());
+        if (!pres.isEmpty()) { String base = "/api/public/edetail/media/" + media.issue(in.opt.sfa.tenant.context.TenantContext.getCompanyCode(), pres, TeamScope.me()) + "/"; for (Map<String, Object> v : views) if (v.get("slideId") != null) v.put("url", base + v.get("slideId")); }
+        o.put("views", views);
         o.put("slideCount", jdbc.queryForObject("SELECT COUNT(*) FROM edetail_slide WHERE is_active = 1 AND (presentation_id = ? OR FIND_IN_SET(presentation_id, ?))", Integer.class, x.get("presentation_id"), x.get("presentation_ids") == null ? "" : x.get("presentation_ids")));
         return o;
     }
