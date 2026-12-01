@@ -531,9 +531,11 @@
     if ((c.treatments || []).length) h += card('Treatment', 'heart-pulse', `<div class="dcr-chips">${c.treatments.map(t => `<span class="dcr-chip on">${esc(nm(OPT.treatments, t))}</span>`).join('')}</div>`);
     if (c.signaturePath) h += card('Image', 'camera', `${SFAFiles.thumb(c.signaturePath, null, { name: 'image' })}`);
     h += card('Activity / Remarks', 'chat-left-text', kv('Activity', c.activityType) + kv('Remarks', c.remarks) + kv('Next visit', c.nextVisit) + kv('Priority', c.nextVisitPriority) + kv('Next visit remarks', c.nextVisitRemarks) || '<span class="text-muted">—</span>');
+    h += '<div id="edDetBox"></div>';
     EDIT = null;
     sheetOpen(c.clientName, h, `<button class="btn btn-light" onclick="sheetClose()">Close</button>${ST.canEdit ? `<button class="btn btn-outline-danger" onclick="callRemove('${k}',${i})"><i class="bi bi-trash"></i> Delete check-in</button>` : ''}`);
     if (window.SFAFiles && SFAFiles.hydrate) SFAFiles.hydrate(document.getElementById('sheetBody'));
+    edLoadDetail(k, c);
   }
 
   // ---- check-in / unlisted card lists
@@ -658,20 +660,57 @@
   const tabOf = (code) => OPT.tabs.find(t => t.code === code) || { subForms: [] };
 
   // ---- E-Detailing: show the visuals to the client who is checked in; the seconds on every slide are saved with this client
+
+  // ---- E-Detailing in the visit details: which visuals were shown to this client, every slide with the seconds it was seen; a click zooms it
+  const edFmt = (t) => Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0');
+  window.edZoom = function (url, kind) {
+    const w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;z-index:3200;background:#000e;display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 0 0';
+    const u = Session.ctx() + url; w.innerHTML = '<button class="btn btn-light position-absolute" style="top:.6rem;right:.6rem;z-index:2" data-x><i class="bi bi-x-lg"></i></button>' + (kind === 'IMAGE' ? '<img src="' + esc(u) + '" style="max-width:100%;max-height:100%;object-fit:contain">' : kind === 'VIDEO' ? '<video src="' + esc(u) + '" controls autoplay playsinline style="max-width:100%;max-height:100%"></video>' : '<iframe src="' + esc(u) + '" style="border:0;width:100%;height:100%;background:#fff"></iframe>');
+    w.onclick = (e) => { if (e.target === w || e.target.closest('[data-x]')) w.remove(); }; document.body.appendChild(w);
+  };
+  async function edLoadDetail(k, c) {
+    const box = document.getElementById('edDetBox'); if (!box) return;
+    try {
+      const q = { dcrDate: document.getElementById('dcrDate').value || '' }; if (k === 'v' && c.clientId) q.clientId = c.clientId; else q.clientName = c.clientName || '';
+      const L = await Api.get('/api/edetail/my/sessions/client', { query: q, noLoader: true }); if (!L.length || !document.getElementById('edDetBox')) return;
+      const TT = (kk, en) => (window.I18n ? I18n.t(kk, en) : en), KI = { IMAGE: 'bi-image', VIDEO: 'bi-film', PDF: 'bi-file-earmark-pdf' };
+      document.getElementById('edDetBox').innerHTML = '<div class="card-lite"><div class="fw-bold mb-1"><i class="bi bi-easel text-primary"></i> E-Detailing</div>' + L.map(x => '<div class="mb-2"><div class="d-flex flex-wrap justify-content-between small"><b>' + esc(x.title || '') + (x.planned ? ' <span class="badge bg-success-subtle text-success-emphasis border">' + esc(TT('ed3.planned', 'Planned')) + '</span>' : '') + '</b><span class="text-muted">' + esc(String(x.startedAt || '').replace('T', ' ').substring(11, 16)) + ' · ' + edFmt(x.totalSeconds) + '</span></div>'
+        + x.views.map(v => '<div class="d-flex align-items-center gap-2 py-1 border-bottom">' + (v.url && v.kind === 'IMAGE' ? '<img src="' + esc(Session.ctx() + v.url) + '" onclick="edZoom(\'' + v.url + '\',\'IMAGE\')" style="width:56px;height:42px;object-fit:cover;border-radius:.3rem;cursor:zoom-in;border:1px solid var(--bs-border-color)">' : v.url ? '<button class="btn btn-sm btn-outline-secondary" style="width:56px;height:42px" onclick="edZoom(\'' + v.url + '\',\'' + v.kind + '\')"><i class="bi ' + (KI[v.kind] || 'bi-file') + '"></i></button>' : '<span class="d-inline-flex align-items-center justify-content-center bg-body-secondary rounded" style="width:56px;height:42px"><i class="bi bi-card-text"></i></span>')
+          + '<div class="flex-grow-1 small"><div>' + esc(v.label === 'COVER' ? TT('ed.coverNote', 'Cover note') : v.label === 'END' ? TT('ed.endNote', 'End note') : v.slide) + (v.kind === 'PDF' ? ' (' + TT('ed2.page', 'page') + ' ' + v.pageNo + ')' : '') + '</div>' + (v.brand ? '<div class="text-muted">' + esc(v.brand) + '</div>' : '') + '</div><b>' + edFmt(v.seconds) + '</b></div>').join('') + '</div>').join('') + '</div>';
+    } catch (e) { /* the e-detailing tables may not exist yet: nothing to show */ }
+  }
   window.edShow = async function () {
-    const o = EDIT.o, u = EDIT.kind === 'u'; let L;
-    try { L = await Api.get('/api/edetail/my/presentations'); } catch (e) { SFA.toast(e.message, false); return; }
-    if (!L.rows.length) { SFA.toast((window.I18n ? I18n.t('ed2.noVisual', 'No visual is available for you yet') : 'No visual is available for you yet'), false); return; }
-    const go = (id, plan) => {
-      const q = new URLSearchParams(plan ? { embed: 1, plan: id, source: 'CHECKIN', dcrDate: document.getElementById('dcrDate').value || '' } : { embed: 1, pid: id, source: 'CHECKIN', clientKind: u ? 2 : 1, clientName: o.clientName || '', dcrDate: document.getElementById('dcrDate').value || '' }); if (!u && o.clientId) q.set('clientId', o.clientId);
-      const w = document.createElement('div'); w.id = 'edFrame'; w.style.cssText = 'position:fixed;inset:0;z-index:3000;background:#000'; w.innerHTML = '<iframe allow="fullscreen" allowfullscreen style="border:0;width:100%;height:100%;height:100dvh" src="' + Session.pageUrl('edetail/edetail-play.html?' + q.toString()) + '"></iframe>'; document.body.appendChild(w);
-    };
-    let PLN = []; try { const q = { status: 'PLANNED', clientKind: u ? 2 : 1 }; if (!u && o.clientId) q.clientId = o.clientId; PLN = (await Api.get('/api/edetail/my/plans', { query: q, noLoader: true })).filter(r => u ? r.client === o.clientName : true); } catch (e) { PLN = []; }
-    if (L.rows.length === 1 && !PLN.length) { go(L.rows[0].id); return; }
+    const o = EDIT.o, u = EDIT.kind === 'u', TT = (k, en) => (window.I18n ? I18n.t(k, en) : en), U = (x) => Session.ctx() + x;
+    let OPT, PLN = [];
+    try { OPT = await Api.get('/api/edetail/my/plan-options'); } catch (e) { SFA.toast(e.message, false); return; }
+    if (!OPT.length) { SFA.toast(TT('ed2.noVisual', 'No visual is available for you yet'), false); return; }
+    try { const q = { status: 'PLANNED', clientKind: u ? 2 : 1 }; if (!u && o.clientId) q.clientId = o.clientId; PLN = (await Api.get('/api/edetail/my/plans', { query: q, noLoader: true })).filter(r => u ? r.client === o.clientName : true); } catch (e) { PLN = []; }
+    const SEL = [], SL = {}; OPT.forEach(b => b.slides.forEach(x => SL[x.id] = x));
+    const frame = (qs) => { const w = document.createElement('div'); w.id = 'edFrame'; w.style.cssText = 'position:fixed;inset:0;z-index:3000;background:#000'; w.innerHTML = '<iframe allow="fullscreen" allowfullscreen style="border:0;width:100%;height:100%;height:100dvh" src="' + Session.pageUrl('edetail/edetail-play.html?' + qs) + '"></iframe>'; document.body.appendChild(w); };
+    const who = () => { const q = { source: 'CHECKIN', dcrDate: document.getElementById('dcrDate').value || '', clientKind: u ? 2 : 1, clientName: o.clientName || '' }; if (!u && o.clientId) q.clientId = o.clientId; return q; };
+    if (!document.getElementById('edCss')) { const st = document.createElement('style'); st.id = 'edCss'; st.textContent = '.edg{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:.35rem;padding:.35rem}.edc{position:relative;border:2px solid var(--bs-border-color);border-radius:.45rem;overflow:hidden;cursor:pointer;background:#000;aspect-ratio:4/3;display:flex;align-items:center;justify-content:center;color:#fff}.edc.on{border-color:var(--bs-primary);box-shadow:0 0 0 2px var(--bs-primary)}.edc img,.edc video{width:100%;height:100%;object-fit:cover;pointer-events:none}.edc .cap{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);font-size:.65rem;padding:.1rem .3rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.edc .nb{position:absolute;top:.2rem;left:.2rem;background:var(--bs-primary);color:#fff;border-radius:50%;width:1.4rem;height:1.4rem;display:none;align-items:center;justify-content:center;font-size:.72rem;font-weight:700}.edc.on .nb{display:inline-flex}'; document.head.appendChild(st); }
+    const th = (x) => x.kind === 'IMAGE' ? '<img loading="lazy" src="' + esc(U(x.url)) + '" alt="">' : x.kind === 'VIDEO' ? '<video muted preload="metadata" src="' + esc(U(x.url)) + '#t=0.5"></video>' : '<i class="bi bi-file-earmark-pdf fs-2"></i>';
     const m = document.createElement('div'); m.id = 'edPick'; m.style.cssText = 'position:fixed;inset:0;z-index:2900;background:#0008;display:flex;align-items:flex-end;justify-content:center';
-    const TT = (k, en) => (window.I18n ? I18n.t(k, en) : en);
-    m.innerHTML = '<div style="background:var(--bs-body-bg);width:100%;max-width:520px;max-height:80dvh;overflow:auto;border-radius:1rem 1rem 0 0;padding:1rem"><div class="d-flex mb-2"><b>' + esc(TT('ed2.pickVisual', 'Choose the brand(s)')) + '</b><button class="btn-close ms-auto" id="edPickX"></button></div>' + (PLN.length ? '<div class="small fw-semibold mb-1">' + esc(TT('ed3.myPlans', 'My planned showings')) + '</div>' + PLN.map(r => '<button class="btn btn-outline-success w-100 text-start mb-2" data-plan="' + r.id + '"><i class="bi bi-calendar-check"></i> <b>' + esc(r.title || r.client || '') + '</b> <small>' + r.slides + ' ' + esc(TT('ed2.slides', 'slides')) + '</small></button>').join('') + '<hr class="my-2">' : '') + L.rows.map(r => '<label class="d-flex align-items-center gap-2 border rounded mb-2 p-2"><input type="checkbox" class="form-check-input mt-0" value="' + r.id + '"><span><b>' + esc(r.title) + '</b> <small class="text-muted">' + r.slides + '</small></span></label>').join('') + '<button class="btn btn-primary w-100" id="edPickGo"><i class="bi bi-play-circle"></i> ' + esc(TT('ed2.show', 'Show now')) + '</button></div>';
-    document.body.appendChild(m); m.onclick = (e) => { if (e.target === m || e.target.id === 'edPickX') m.remove(); else if (e.target.closest('[data-plan]')) { const pid = e.target.closest('[data-plan]').dataset.plan; m.remove(); go(pid, true); } else if (e.target.closest('#edPickGo')) { const ids = Array.from(m.querySelectorAll('input:checked')).map(x => x.value); if (!ids.length) { SFA.toast(TT('ed2.pickFirst', 'Choose at least one brand first'), false); return; } m.remove(); go(ids.join(',')); } };
+    m.innerHTML = '<div style="background:var(--bs-body-bg);width:100%;max-width:720px;height:90dvh;display:flex;flex-direction:column;border-radius:1rem 1rem 0 0"><div class="d-flex p-3 pb-2"><b>' + esc(TT('ed2.showTitle', 'Show to client')) + ' · ' + esc(o.clientName || '') + '</b><button class="btn-close ms-auto" data-x></button></div><div id="edBody" style="overflow:auto;flex:1;padding:0 1rem"></div><div class="p-3 pt-2 border-top"><div class="small text-muted mb-2" id="edCnt"></div><div class="d-flex gap-2 flex-wrap"><button class="btn btn-primary flex-fill" data-go="now"><i class="bi bi-play-circle"></i> ' + esc(TT('ed5.showNoPlan', 'Show now (without plan)')) + '</button><button class="btn btn-outline-success flex-fill" data-go="plan"><i class="bi bi-calendar-check"></i> ' + esc(TT('ed5.planShow', 'Save as plan & show')) + '</button></div></div></div>';
+    document.body.appendChild(m);
+    const draw = () => {
+      m.querySelector('#edBody').innerHTML = (PLN.length ? '<div class="small fw-semibold mb-1">' + esc(TT('ed3.myPlans', 'My planned showings')) + '</div>' + PLN.map(r => '<button class="btn btn-outline-success w-100 text-start mb-2" data-plan="' + r.id + '"><i class="bi bi-calendar-check"></i> <b>' + esc(r.title || r.client || '') + '</b> <small>' + r.slides + ' ' + esc(TT('ed2.slides', 'slides')) + '</small></button>').join('') + '<hr class="my-2">' : '')
+        + '<div class="small fw-semibold mb-1">' + esc(TT('ed5.pick', 'Or tap the pictures in the order you want to show (any brand)')) + '</div>'
+        + OPT.map(b => '<div class="border rounded mb-2"><div class="d-flex align-items-center px-2 py-1 bg-body-tertiary rounded-top"><b>' + esc(b.title) + '</b><button class="btn btn-sm btn-link ms-auto py-0" data-brand="' + b.id + '">' + esc(TT('ed5.all', 'All')) + '</button></div><div class="edg">' + b.slides.map(x => '<div class="edc ' + (SEL.includes(x.id) ? 'on' : '') + '" data-id="' + x.id + '">' + th(x) + '<span class="nb">' + (SEL.indexOf(x.id) + 1) + '</span><span class="cap">' + esc(x.title || '') + '</span></div>').join('') + '</div></div>').join('');
+      m.querySelector('#edCnt').textContent = SEL.length + ' ' + TT('ed2.slides', 'slides');
+    };
+    draw();
+    m.onclick = async (e) => {
+      const t = e.target;
+      if (t === m || t.closest('[data-x]')) { m.remove(); return; }
+      const pl = t.closest('[data-plan]'); if (pl) { m.remove(); frame(new URLSearchParams({ embed: 1, plan: pl.dataset.plan, source: 'CHECKIN', dcrDate: who().dcrDate }).toString()); return; }
+      const br = t.closest('[data-brand]'); if (br) { const b = OPT.find(x => String(x.id) === br.dataset.brand), all = b.slides.every(x => SEL.includes(x.id)); b.slides.forEach(x => { const i = SEL.indexOf(x.id); if (all) { if (i >= 0) SEL.splice(i, 1); } else if (i < 0) SEL.push(x.id); }); draw(); return; }
+      const c = t.closest('.edc'); if (c) { const v = Number(c.dataset.id), i = SEL.indexOf(v); if (i < 0) SEL.push(v); else SEL.splice(i, 1); draw(); return; }
+      const go = t.closest('[data-go]'); if (!go) return;
+      if (!SEL.length) { SFA.toast(TT('ed3.pickOne', 'Choose at least one slide'), false); return; }
+      if (go.dataset.go === 'now') { m.remove(); frame(new URLSearchParams(Object.assign({ embed: 1, slides: SEL.join(',') }, who())).toString()); return; }
+      try { const w = who(), r = await Api.post('/api/edetail/my/plans', { title: o.clientName || null, planDate: w.dcrDate || null, clientKind: w.clientKind, clientId: w.clientId || null, clientName: w.clientName, slideIds: SEL.slice() }); m.remove(); frame(new URLSearchParams({ embed: 1, plan: r.id, source: 'CHECKIN', dcrDate: w.dcrDate }).toString()); } catch (er) { SFA.toast(er.message, false); }
+    };
   };
   window.addEventListener('message', (e) => { if (e.origin === location.origin && e.data && e.data.type === 'edetail-closed') { const f = document.getElementById('edFrame'); if (f) f.remove(); } });
   function renderCall() {

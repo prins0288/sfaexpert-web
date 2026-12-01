@@ -45,6 +45,7 @@ public class EdetailController {
 
     // ---- the MR
     @GetMapping("/my/presentations") public Map<String, Object> mine() { return play.list(); }
+    @GetMapping("/my/sessions/client") public List<Map<String, Object>> forClient(@RequestParam(required = false) String dcrDate, @RequestParam(required = false) String clientKind, @RequestParam(required = false) String clientId, @RequestParam(required = false) String clientName) { return play.forClient(dcrDate, clientKind, clientId, clientName); }
     @GetMapping("/my/history") public List<Map<String, Object>> history() { return play.mine(); }
     @PostMapping("/my/sessions") public Map<String, Object> start(@RequestBody Map<String, Object> b) { return play.start(b); }
     @PostMapping("/my/sessions/{sid}/progress") public Map<String, Object> progress(@PathVariable long sid, @RequestBody Map<String, Object> b) { return play.progress(sid, b, false); }

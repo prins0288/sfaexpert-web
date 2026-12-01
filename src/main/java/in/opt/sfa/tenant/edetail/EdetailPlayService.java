@@ -59,6 +59,12 @@ public class EdetailPlayService {
             b = new HashMap<>(b); List<Object> pids = new ArrayList<>(); for (Map<String, Object> r : planSlides) if (!pids.contains(r.get("presentation_id"))) pids.add(r.get("presentation_id"));
             b.put("presentationIds", pids); b.put("clientKind", plan.get("client_kind")); b.put("clientId", plan.get("client_id")); b.put("clientName", plan.get("client_name"));
         }
+        if (planSlides == null && b.get("slideIds") instanceof List<?> chosen && !chosen.isEmpty()) {   // no plan, but the MR picked the slides one by one (any brands): they are shown in his order
+            planSlides = new ArrayList<>(); Set<Long> seen = new HashSet<>();
+            for (Object x : chosen) { long sid0 = Long.parseLong(String.valueOf(x)); if (!seen.add(sid0)) continue; planSlides.addAll(jdbc.queryForList("SELECT s.id, s.kind, s.title, s.file_type, s.slogan, s.slogan_mode, s.slogan_seconds, s.auto_next_seconds, s.presentation_id FROM edetail_slide s WHERE s.id = ? AND s.is_active = 1", sid0)); }
+            if (planSlides.isEmpty()) throw new IllegalStateException("The chosen slides are not available");
+            b = new HashMap<>(b); List<Object> pids = new ArrayList<>(); for (Map<String, Object> r : planSlides) if (!pids.contains(r.get("presentation_id"))) pids.add(r.get("presentation_id")); b.put("presentationIds", pids);
+        }
         List<Long> ids = new ArrayList<>(); if (b.get("presentationIds") instanceof List<?> l) for (Object x : l) { long v = Long.parseLong(String.valueOf(x)); if (!ids.contains(v)) ids.add(v); } else ids.add(pid);
         if (ids.isEmpty() || ids.size() > 20) throw new IllegalArgumentException("Choose the brand(s) to show");
         List<Map<String, Object>> brands = new ArrayList<>();   // the chosen brands in the order chosen
@@ -126,6 +132,26 @@ public class EdetailPlayService {
         if (finish) jdbc.update("UPDATE edetail_plan SET status = 'DONE', done_at = NOW() WHERE id = ? AND status = 'PLANNED'", s.get("plan_id"));
         if (finish) jdbc.update("UPDATE edetail_session SET total_seconds = ?, slides_seen = ?, ended = 1, ended_at = NOW() WHERE id = ?", total, seen, sid); else jdbc.update("UPDATE edetail_session SET total_seconds = ?, slides_seen = ? WHERE id = ?", total, seen, sid);
         return Map.of("ok", true, "totalSeconds", total);
+    }
+
+    /** What I showed to one client on one DCR day: every showing with the seconds on each slide and the slide itself (thumbnail / zoom), for the visit details of the DCR. */
+    @Transactional(transactionManager = "tenantTransactionManager", readOnly = true)
+    public List<Map<String, Object>> forClient(String dcrDate, String clientKind, String clientId, String clientName) {
+        String me = me(); List<Map<String, Object>> out = new ArrayList<>();
+        try {
+            StringBuilder w = new StringBuilder(" WHERE x.emp_id = ?"); List<Object> a = new ArrayList<>(List.of(me));
+            if (dcrDate != null && !dcrDate.isBlank()) { w.append(" AND (x.dcr_date = ? OR (x.dcr_date IS NULL AND DATE(x.started_at) = ?))"); a.add(java.sql.Date.valueOf(dcrDate)); a.add(java.sql.Date.valueOf(dcrDate)); }
+            if (clientId != null && !clientId.isBlank()) { w.append(" AND x.client_kind = 1 AND x.client_id = ?"); a.add(Long.valueOf(clientId)); }
+            else if (clientName != null && !clientName.isBlank()) { w.append(" AND x.client_kind = 2 AND x.client_name = ?"); a.add(clientName); }
+            else return out;
+            for (Map<String, Object> x : jdbc.queryForList("SELECT x.id, x.presentation_title AS title, x.started_at AS startedAt, x.total_seconds AS totalSeconds, x.slides_seen AS slidesSeen, x.ended, x.plan_id IS NOT NULL AS planned FROM edetail_session x" + w + " ORDER BY x.id", a.toArray())) {
+                List<Map<String, Object>> views = jdbc.queryForList("SELECT v.label, v.page_no AS pageNo, v.seconds, v.opens, s.id AS slideId, s.presentation_id AS presId, p.title AS brand, s.kind, COALESCE(s.title, s.file_name, CASE v.label WHEN 'COVER' THEN 'Cover note' WHEN 'END' THEN 'End note' ELSE 'Slide' END) AS slide FROM edetail_slide_view v LEFT JOIN edetail_slide s ON s.id = v.slide_id LEFT JOIN edetail_presentation p ON p.id = s.presentation_id WHERE v.session_id = ? AND v.seconds > 0 ORDER BY FIELD(v.label,'COVER','SLIDE','END'), v.first_at, v.id", x.get("id"));
+                Set<Long> pres = new HashSet<>(); for (Map<String, Object> v : views) if (v.get("presId") != null) pres.add(((Number) v.get("presId")).longValue());
+                if (!pres.isEmpty()) { String base = "/api/public/edetail/media/" + media.issue(TenantContext.getCompanyCode(), pres, me) + "/"; for (Map<String, Object> v : views) if (v.get("slideId") != null) v.put("url", base + v.get("slideId")); }
+                x.put("views", views); out.add(x);
+            }
+        } catch (org.springframework.dao.DataAccessException e) { return List.of(); }
+        return out;
     }
 
     /** My own showings of the last days, for the screen of the MR. */
