@@ -71,6 +71,8 @@ public final class DefaultColumnRegistry {
                 col("visual", null), col("showings", null), col("total", null), col("avg", null), col("slides", null));
         register("EDETAIL_BY_SLIDE",
                 col("visual", null), col("slide", null), col("kind", null), col("showings", null), col("total", null), col("avg", null));
+        register("USER_CREDENTIALS",
+                col("code", null), col("name", null), col("designation", "entity.designation"), col("state", "entity.state"), col("hq", "entity.hq"), col("mobile", null), col("email", null), col("username", null), col("password", null), col("lastLogin", null), col("status", null));
         register("LMS_RESULTS",
                 col("code", null), col("name", null), col("division", null), col("state", "entity.state"), col("hq", "entity.hq"), col("designation", "entity.designation"), col("manager", null), col("course", null), col("category", null), col("assigned", null), col("due", null), col("status", null), col("progress", null), col("attempts", null), col("best", null), col("completed", null));
         register("LMS_RESULTS_COURSE",
