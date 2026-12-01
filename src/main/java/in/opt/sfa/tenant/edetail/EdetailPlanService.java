@@ -15,8 +15,9 @@ import java.util.*;
 @Service
 public class EdetailPlanService {
     private final JdbcTemplate jdbc;
+    private final EdetailMedia media;
 
-    public EdetailPlanService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public EdetailPlanService(JdbcTemplate jdbc, EdetailMedia media) { this.jdbc = jdbc; this.media = media; }
 
     private static String me() { String m = TeamScope.me(); if (m == null) throw new ForbiddenException("Sign in again"); return m; }
     private static String s(Object o) { return o == null || o.toString().isBlank() ? null : o.toString().trim(); }
@@ -31,9 +32,12 @@ public class EdetailPlanService {
     @Transactional(transactionManager = "tenantTransactionManager", readOnly = true)
     public List<Map<String, Object>> options() {
         String me = me(); tables(); List<Map<String, Object>> out = new ArrayList<>();
-        for (Map<String, Object> p : jdbc.queryForList("SELECT p.id, p.title FROM edetail_presentation p WHERE p.is_global = 0 AND p.is_active = 1" + allowedWhere(me) + " ORDER BY p.title")) {
+        List<Map<String, Object>> brands = jdbc.queryForList("SELECT p.id, p.title FROM edetail_presentation p WHERE p.is_global = 0 AND p.is_active = 1" + allowedWhere(me) + " ORDER BY p.title");
+        Set<Long> ids = new HashSet<>(); for (Map<String, Object> p : brands) ids.add(((Number) p.get("id")).longValue());
+        String base = ids.isEmpty() ? null : "/api/public/edetail/media/" + media.issue(in.opt.sfa.tenant.context.TenantContext.getCompanyCode(), ids, me) + "/";   // thumbnails of the slides are shown with this
+        for (Map<String, Object> p : brands) {
             List<Map<String, Object>> sl = jdbc.queryForList("SELECT id, kind, COALESCE(title, file_name) AS title, slogan FROM edetail_slide WHERE presentation_id = ? AND is_active = 1 ORDER BY sort_order, id", p.get("id"));
-            if (sl.isEmpty()) continue; Map<String, Object> m = new LinkedHashMap<>(p); m.put("slides", sl); out.add(m);
+            if (sl.isEmpty()) continue; for (Map<String, Object> x : sl) x.put("url", base + x.get("id")); Map<String, Object> m = new LinkedHashMap<>(p); m.put("slides", sl); out.add(m);
         }
         return out;
     }
