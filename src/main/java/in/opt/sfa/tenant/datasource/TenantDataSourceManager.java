@@ -57,8 +57,11 @@ public class TenantDataSourceManager {
     /**
      * Returns the (creating if needed) datasource for a tenant and marks it used.
      */
+    /** Set by background jobs (mail worker ...): their queries must not count as activity, or a tenant nobody uses would never be closed by the idle timeout. */
+    public static final ThreadLocal<Boolean> BACKGROUND = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
     public DataSource getDataSource(String companyCode) {
-        lastAccess.put(companyCode, System.currentTimeMillis());
+        if (!BACKGROUND.get()) lastAccess.put(companyCode, System.currentTimeMillis());
 
         HikariDataSource existing = pools.get(companyCode);
         if (existing != null && !existing.isClosed()) {
