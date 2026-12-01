@@ -71,6 +71,9 @@ public class FileStorageService {
         return Files.readAllBytes(target);
     }
 
+    /** The path of a stored file (for streaming it with range requests); throws when the path is not inside the tenant folder. */
+    public Path pathOf(String companyCode, String relativePath) throws IOException { return resolveInside(companyCodeDir(companyCode), relativePath); }
+
     /** Does {@code <base>/<companyCode>/<relativePath>} exist? (false for any illegal path) */
     public boolean exists(String companyCode, String relativePath) {
         try {
