@@ -64,7 +64,7 @@ public final class DefaultColumnRegistry {
         register("EXPENSE_DASHBOARD",
                 col("code", null), col("name", null), col("doj", null), col("state", "entity.state"), col("hq", "entity.hq"), col("manager", null), col("status", null), col("workDays", null), col("visits", null), col("da", null), col("total", null));
         register("EDETAIL_SESSIONS",
-                col("date", null), col("code", null), col("name", null), col("manager", null), col("client", null), col("visual", null), col("source", null), col("time", null), col("slides", null), col("done", null));
+                col("date", null), col("code", null), col("name", null), col("manager", null), col("client", null), col("visual", null), col("source", null), col("time", null), col("slides", null), col("planned", null), col("done", null));
         register("EDETAIL_BY_EMP",
                 col("employee", "entity.employee"), col("showings", null), col("total", null), col("avg", null), col("slides", null));
         register("EDETAIL_BY_PRES",

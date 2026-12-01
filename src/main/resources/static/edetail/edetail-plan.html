@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>/* reverse-proxy sub-path support: make relative css/js resolve under the deploy prefix (e.g. /sfaexpert), "" locally */
+  (function(){try{var p=location.pathname,m=p.match(/^(.*?)\/u\/\d+(\/|$)/),c=m?m[1]:p.replace(/\/[^\/]*$/,'');document.write('<base href="'+(c||'')+'/">');}catch(e){}})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarSFA &middot; My Visual Plan</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet" />
+  <link href="css/app.css" rel="stylesheet" />
+  <link href="css/app-ui.css" rel="stylesheet" />
+  <script>
+    /* Apply the saved theme (mode / layout / density / colours) BEFORE first
+       paint so there is no flash. theme.js re-applies from the server after. */
+    (function () {
+      try {
+        var d = document.documentElement, s = localStorage;
+        // theme is PER TENANT and several tenants can be signed in at once
+        // (/u/0, /u/1...), so these caches are scoped to the account slot —
+        // a shared key would paint the last-customised tenant's colours here.
+        var m = location.pathname.match(/\/u\/(\d+)(\/|$)/), q = '_u' + (m ? m[1] : '0');
+        d.setAttribute('data-theme', s.getItem('sfa_mode' + q) || 'light');
+        d.setAttribute('data-nav', s.getItem('sfa_nav' + q) || 'vertical');
+        d.setAttribute('data-density', s.getItem('sfa_density' + q) || 'comfortable');
+        var f = s.getItem('sfa_font' + q); if (f) d.style.setProperty('--sfa-font-scale', f);
+        var c = s.getItem('sfa_theme' + q);
+        if (c) { c = JSON.parse(c); var t = (c.resolved && c.resolved[c.mode]) || {};
+          for (var k in t) d.style.setProperty('--sfa-' + k, t[k]); }
+      } catch (e) {}
+    })();
+  </script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7.5rem; flex: 1 1 7.5rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  .ex-wrap { max-height: calc(100vh - 330px); min-height: 280px; overflow: auto; border: 1px solid var(--bs-border-color); border-radius: .4rem; }
+  table.ex { border-collapse: separate; border-spacing: 0; font-size: .78rem; width: max-content; min-width: 100%; }
+  table.ex th, table.ex td { border-right: 1px solid var(--bs-border-color); border-bottom: 1px solid var(--bs-border-color); padding: .25rem .4rem; vertical-align: middle; }
+  table.ex thead th { background: #0a5a78; color: #fff; position: sticky; top: 0; z-index: 3; text-align: center; white-space: nowrap; }
+  table.ex td.n { text-align: right; font-variant-numeric: tabular-nums; } table.ex td.route { min-width: 260px; } table.ex input { width: 5.4rem; text-align: right; } table.ex input.rm { width: 9rem; text-align: left; } table.ex input.bl { width: 3.6rem; }
+  table.ex tr.lv-U td { background: #d6e9ff; } table.ex tr.lv-M td { background: #ffe2a8; } table.ex tr.lv-A td { background: #e6d0ff; } table.ex tr.k-abs td { background: #ffd0d0; color: #842029; font-weight: 600; } table.ex tr.k-lv td { background: #d3f2dd; color: #0f5132; } table.ex tr.off td { color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); }
+  table.ex tfoot td { position: sticky; bottom: 0; background: #e7f0f4; font-weight: 700; z-index: 3; }
+  .lg { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; margin-right: .8rem; } .lg i { width: 1rem; height: 1rem; display: inline-block; border: 1px solid #0003; border-radius: .2rem; }
+  .flow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .78rem; } .flow span { padding: .15rem .6rem; border-radius: 1rem; background: var(--bs-tertiary-bg); } .flow span.on { background: #198754; color: #fff; } .flow span.cur { background: #fd7e14; color: #fff; }
+  tr.rp-click { cursor: pointer; }
+</style>
+<script>
+  // opened inside the popup of the Expense Dashboard (?embed=1): only the page content, no menu / header / footer
+  if (/[?&]embed=1/.test(location.search)) { var st = document.createElement('style'); st.textContent = '.sfa-sidebar,.sfa-backdrop,.sfa-main>:not(.sfa-content){display:none!important}.sfa-main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}.sfa-content{padding:.6rem!important}body{background:var(--bs-body-bg)}'; document.head.appendChild(st); }
+</script>
+<style>
+  .pk{position:relative} .pk .dd{position:absolute;z-index:2100;background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:.4rem;box-shadow:0 4px 14px #0003;min-width:100%;max-height:220px;overflow:auto} .pk .dd div{padding:.3rem .6rem;cursor:pointer;font-size:.82rem} .pk .dd div:hover{background:var(--bs-tertiary-bg)}
+  .bg{border:1px solid var(--bs-border-color);border-radius:.5rem;margin-bottom:.5rem} .bg>b{display:block;padding:.35rem .6rem;background:var(--bs-tertiary-bg);border-radius:.5rem .5rem 0 0} .bg label{display:flex;gap:.5rem;align-items:center;padding:.3rem .6rem;border-top:1px solid var(--bs-border-color);cursor:pointer;font-size:.88rem} .bg label small{color:var(--bs-secondary-color)}
+  .ord{display:flex;align-items:center;gap:.4rem;border:1px solid var(--bs-border-color);border-radius:.4rem;padding:.25rem .5rem;margin-bottom:.3rem;font-size:.85rem} .ord .no{background:var(--bs-primary);color:#fff;border-radius:50%;width:1.5rem;height:1.5rem;display:inline-flex;align-items:center;justify-content:center;font-size:.75rem;flex:none} .ord .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="app" data-page="edetail_plan" data-title="My Visual Plan"></div>
+<template id="pageContent">
+
+<div class="card mb-2"><div class="card-header d-flex align-items-center gap-2"><span><i class="bi bi-calendar-check"></i> <span data-i18n="ed3.title">My visual plan</span></span><span class="ms-auto"><button class="btn btn-sm btn-primary" onclick="editPlan(0)"><i class="bi bi-plus-lg"></i> <span data-i18n="ed3.new">New plan</span></button></span></div>
+  <div class="card-body"><div class="small text-muted mb-2" data-i18n="ed3.help">Plan first: choose slides from any brand for a client. Show the plan later. You can also show visuals without a plan from "Show to Client".</div><div class="table-responsive"><table class="table table-sm table-striped align-middle"><thead><tr><th data-i18n="ed3.date">Date</th><th data-i18n="ed2.client">Client</th><th data-i18n="ed3.planName">Plan</th><th class="text-end" data-i18n="ed.slidesH">Slides</th><th data-i18n="common.status">Status</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div></div>
+<div class="modal fade" id="mPlan" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content"><div class="modal-header"><h6 class="modal-title" id="mTitle"></h6><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body">
+  <div class="row g-2 mb-2"><div class="col-md-6"><label class="form-label small fw-semibold" data-i18n="ed3.planName">Plan</label><input class="form-control form-control-sm" id="p_title" maxlength="200" placeholder="e.g. Cardiologists - launch round" data-i18n-ph="ed3.ph.title"></div>
+    <div class="col-md-6"><label class="form-label small fw-semibold" data-i18n="ed3.date">Date</label><input type="date" class="form-control form-control-sm" id="p_date"></div>
+    <div class="col-md-6"><label class="form-label small fw-semibold" data-i18n="ed2.client">Client</label><div class="pk"><input class="form-control form-control-sm" id="cq" autocomplete="off" placeholder="Search your clients by name or code, e.g. Dr Sharma" data-i18n-ph="ed2.ph.client"><div class="dd d-none" id="cdd"></div></div><div class="mt-1" id="cchosen"></div></div>
+    <div class="col-md-6"><label class="form-label small fw-semibold" data-i18n="ed2.orName">or type a name</label><input class="form-control form-control-sm" id="cname" maxlength="200" placeholder="Name of the doctor / chemist, e.g. Dr R. K. Verma" data-i18n-ph="ed2.ph.name"></div>
+    <div class="col-12"><label class="form-label small fw-semibold" data-i18n="ed3.note">Note</label><input class="form-control form-control-sm" id="p_note" maxlength="500" placeholder="e.g. Talk about the new dose" data-i18n-ph="ed3.ph.note"></div></div>
+  <div class="row g-2"><div class="col-md-6"><div class="fw-semibold small mb-1" data-i18n="ed3.pick">1. Choose slides (any brand)</div><div id="picker"></div></div><div class="col-md-6"><div class="fw-semibold small mb-1" data-i18n="ed3.order">2. Order in which they are shown</div><div id="ordered"></div></div></div>
+</div><div class="modal-footer"><button class="btn btn-primary btn-sm" onclick="savePlan()"><i class="bi bi-save"></i> <span data-i18n="common.save">Save</span></button></div></div></div></div>
+
+</template>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/core/session.js"></script>
+<script src="js/core/endpoints.js"></script>
+<script src="js/core/http.js"></script>
+<script src="js/core/theme.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/core/i18n.js"></script>
+<script src="js/app.js"></script>
+<script src="js/core/uikit.js"></script>
+<script src="js/core/activity.js"></script>
+<script src="js/shell.js"></script>
+<script>
+
+  const T = (k, en) => (window.I18n ? I18n.t(k, en) : en);
+  const EP = '/api/edetail', esc = (v) => SFA.esc(v == null ? '' : v), g = (i) => document.getElementById(i);
+  let OPT = [], PL = [], CLIENTS = [], CLIENT = null, CUR = 0, SEL = [], SLIDE = {}, MP = null;
+  const icon = { IMAGE: 'bi-image', VIDEO: 'bi-film', PDF: 'bi-file-earmark-pdf' };
+  const d10 = (d) => d ? String(d).substring(0, 10) : '';
+  window.pageInit = async function () {
+    MP = new bootstrap.Modal('#mPlan');
+    try { OPT = await Api.get(EP + '/my/plan-options'); } catch (e) { SFA.toast(e.message, false); return; }
+    OPT.forEach(b => b.slides.forEach(s => SLIDE[s.id] = Object.assign({ brand: b.title }, s)));
+    try { const o = await Api.get('/api/dcr/options', { noLoader: true }); CLIENTS = (o.clients || []).map(c => ({ id: c.id, name: c.name, code: c.code || '' })); } catch (e) { CLIENTS = []; }
+    wireClient(); await load();
+  };
+  async function load() { PL = await Api.get(EP + '/my/plans'); draw(); }
+  function draw() {
+    g('tb').innerHTML = PL.length ? PL.map(r => `<tr><td data-order="${esc(d10(r.planDate))}">${esc(d10(r.planDate)) || '-'}</td><td>${esc(r.client || T('ed3.noClient', 'No client'))}</td><td>${esc(r.title || '')}<div class="small text-muted">${esc(r.note || '')}</div></td><td class="text-end">${r.slides}</td><td>${r.status === 'DONE' ? `<span class="badge bg-success">${T('ed3.done', 'Shown')}</span>` : `<span class="badge bg-primary">${T('ed3.planned', 'Planned')}</span>`}</td><td class="text-nowrap"><button class="btn btn-sm btn-success" onclick="showPlan(${r.id})"><i class="bi bi-play-circle"></i> <span class="d-none d-md-inline">${T('ed2.show', 'Show now')}</span></button>${r.status === 'PLANNED' ? ` <button class="btn btn-sm btn-outline-primary" onclick="editPlan(${r.id})"><i class="bi bi-pencil"></i></button> <button class="btn btn-sm btn-outline-danger" onclick="delPlan(${r.id})"><i class="bi bi-trash"></i></button>` : ''}</td></tr>`).join('') : `<tr><td colspan="6" class="text-muted text-center">${T('ed3.none', 'No plan yet - click New plan')}</td></tr>`;
+  }
+  window.showPlan = (id) => { location.href = Session.pageUrl('edetail/edetail-play.html?plan=' + id); };
+  window.delPlan = async function (id) { if (!confirm(T('ed3.confirmDel', 'Remove this plan?'))) return; try { await Api.post(EP + '/my/plans/' + id + '/delete', {}); await load(); } catch (e) { SFA.toast(e.message, false); } };
+  function wireClient() {
+    const i = g('cq'), dd = g('cdd'), show = () => { const q = i.value.trim().toLowerCase(), l = CLIENTS.filter(c => !q || (c.name + ' ' + c.code).toLowerCase().includes(q)).slice(0, 40); dd.innerHTML = l.map((c, k) => `<div data-i="${k}">${esc(c.name)} <small class="text-muted">${esc(c.code)}</small></div>`).join('') || '<div class="text-muted">-</div>'; dd.classList.remove('d-none'); dd.onclick = (ev) => { const d = ev.target.closest('div[data-i]'); if (!d) return; setClient(l[+d.dataset.i]); dd.classList.add('d-none'); i.value = ''; }; };
+    i.onfocus = show; i.oninput = show; document.addEventListener('click', (e) => { if (!e.target.closest('.pk')) dd.classList.add('d-none'); }); g('cname').oninput = () => { if (g('cname').value) setClient(null); };
+  }
+  function setClient(c) { CLIENT = c; g('cchosen').innerHTML = c ? `<span class="badge text-bg-primary">${esc(c.name)} <a href="#" class="text-white text-decoration-none" onclick="setClient(null);return false">&times;</a></span>` : ''; if (c) g('cname').value = ''; }
+  window.setClient = setClient;
+  window.editPlan = function (id) {
+    CUR = id; const r = PL.find(x => x.id === id) || { title: '', planDate: '', note: '', clientKind: 0, slideIds: [] };
+    g('mTitle').textContent = id ? T('ed3.edit', 'Edit plan') : T('ed3.new', 'New plan'); g('p_title').value = r.title || ''; g('p_date').value = d10(r.planDate); g('p_note').value = r.note || ''; SEL = (r.slideIds || []).filter(x => SLIDE[x]).slice();
+    setClient(r.clientKind === 1 ? { id: r.clientId, name: r.client, code: '' } : null); g('cname').value = r.clientKind === 2 ? r.client : ''; drawPick(); drawOrder(); MP.show();
+  };
+  function drawPick() {
+    g('picker').innerHTML = OPT.length ? OPT.map(b => `<div class="bg"><b>${esc(b.title)}</b>${b.slides.map(s => `<label><input type="checkbox" class="form-check-input mt-0" value="${s.id}" ${SEL.includes(s.id) ? 'checked' : ''}><i class="bi ${icon[s.kind] || 'bi-file'}"></i><span>${esc(s.title || '')}<br><small>${esc(s.slogan || '')}</small></span></label>`).join('')}</div>`).join('') : `<div class="text-muted">${T('ed3.noSlides', 'No visual is available for you yet')}</div>`;
+    g('picker').querySelectorAll('input').forEach(c => c.onchange = () => { const v = Number(c.value), i = SEL.indexOf(v); if (c.checked && i < 0) SEL.push(v); else if (!c.checked && i >= 0) SEL.splice(i, 1); drawOrder(); });
+  }
+  function drawOrder() {
+    g('ordered').innerHTML = SEL.length ? SEL.map((id, i) => { const s = SLIDE[id]; return `<div class="ord"><span class="no">${i + 1}</span><i class="bi ${icon[s.kind] || 'bi-file'}"></i><span class="tx">${esc(s.brand)} · ${esc(s.title || '')}</span><button class="btn btn-sm btn-outline-secondary py-0" ${i === 0 ? 'disabled' : ''} onclick="mvS(${i},-1)"><i class="bi bi-arrow-up"></i></button><button class="btn btn-sm btn-outline-secondary py-0" ${i === SEL.length - 1 ? 'disabled' : ''} onclick="mvS(${i},1)"><i class="bi bi-arrow-down"></i></button><button class="btn btn-sm btn-outline-danger py-0" onclick="rmS(${i})"><i class="bi bi-x"></i></button></div>`; }).join('') : `<div class="text-muted small">${T('ed3.noneChosen', 'Nothing chosen yet')}</div>`;
+  }
+  window.mvS = (i, d) => { const j = i + d; if (j < 0 || j >= SEL.length) return; const [m] = SEL.splice(i, 1); SEL.splice(j, 0, m); drawOrder(); };
+  window.rmS = (i) => { SEL.splice(i, 1); drawPick(); drawOrder(); };
+  window.savePlan = async function () {
+    const name = g('cname').value.trim();
+    if (!SEL.length) { SFA.toast(T('ed3.pickOne', 'Choose at least one slide'), false); return; }
+    try { await Api.post(EP + '/my/plans', { id: CUR || null, title: g('p_title').value.trim() || null, planDate: g('p_date').value || null, note: g('p_note').value.trim() || null, clientKind: CLIENT ? 1 : (name ? 2 : 0), clientId: CLIENT ? CLIENT.id : null, clientName: CLIENT ? CLIENT.name : (name || null), slideIds: SEL }); MP.hide(); SFA.toast(T('common.saved', 'Saved')); await load(); }
+    catch (e) { SFA.toast(e.message, false); }
+  };
+
+</script>
+</body>
+</html>

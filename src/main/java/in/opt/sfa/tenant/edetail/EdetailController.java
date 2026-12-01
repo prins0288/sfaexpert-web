@@ -14,8 +14,15 @@ public class EdetailController {
     private final EdetailAdminService admin;
     private final EdetailPlayService play;
     private final EdetailReportService report;
+    private final EdetailPlanService plans;
 
-    public EdetailController(EdetailAdminService admin, EdetailPlayService play, EdetailReportService report) { this.admin = admin; this.play = play; this.report = report; }
+    public EdetailController(EdetailAdminService admin, EdetailPlayService play, EdetailReportService report, EdetailPlanService plans) { this.admin = admin; this.play = play; this.report = report; this.plans = plans; }
+
+    // ---- plans of the MR
+    @GetMapping("/my/plan-options") public List<Map<String, Object>> planOptions() { return plans.options(); }
+    @GetMapping("/my/plans") public List<Map<String, Object>> myPlans(@RequestParam(required = false) String status, @RequestParam(required = false) String clientKind, @RequestParam(required = false) String clientId) { return plans.list(status, clientKind, clientId); }
+    @PostMapping("/my/plans") public Map<String, Object> savePlan(@RequestBody Map<String, Object> b) { return plans.save(b); }
+    @PostMapping("/my/plans/{id}/delete") public Map<String, Object> deletePlan(@PathVariable long id) { plans.delete(id); return Map.of("deleted", true); }
 
     // ---- admin
     @GetMapping("/admin/presentations") public Map<String, Object> list() { return admin.list(); }

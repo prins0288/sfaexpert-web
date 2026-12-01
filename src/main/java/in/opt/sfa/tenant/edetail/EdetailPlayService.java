@@ -47,9 +47,18 @@ public class EdetailPlayService {
     /** body: presentationId, source CHECKIN / DIRECT, clientKind 1 (listed) / 2 (unlisted) / 0, clientId, clientName, dcrDate, device. Returns everything the player needs. */
     @Transactional(transactionManager = "tenantTransactionManager")
     public Map<String, Object> start(Map<String, Object> b) {
-        String me = me(); long pid = Long.parseLong(String.valueOf(b.get("presentationId"))); boolean preview = TeamScope.isAdmin() && Boolean.TRUE.equals(b.get("preview"));   // the admin looks at a presentation: nothing is recorded
+        String me = me(); long pid = b.get("presentationId") == null ? 0 : Long.parseLong(String.valueOf(b.get("presentationId"))); boolean preview = TeamScope.isAdmin() && Boolean.TRUE.equals(b.get("preview"));   // the admin looks at a presentation: nothing is recorded
         String source = String.valueOf(b.getOrDefault("source", "DIRECT")).toUpperCase(); if (!List.of("CHECKIN", "DIRECT").contains(source)) throw new IllegalArgumentException("Unknown source");
         Map<String, String> st = admin.settings(); if (!preview && "DIRECT".equals(source) && !yes(st.get("DIRECT_SHOW"))) throw new IllegalStateException("Showing a visual outside a client check-in is switched off by the administrator");
+        Long planId = b.get("planId") == null || b.get("planId").toString().isBlank() ? null : Long.valueOf(b.get("planId").toString());
+        List<Map<String, Object>> planSlides = null;   // a showing from a plan: exactly the slides the MR chose, in his order
+        if (planId != null) {
+            Map<String, Object> plan = jdbc.queryForList("SELECT * FROM edetail_plan WHERE id = ? AND emp_id = ? AND status <> 'CANCELLED'", planId, me).stream().findFirst().orElseThrow(() -> new ForbiddenException("This plan is not yours"));
+            planSlides = jdbc.queryForList("SELECT s.id, s.kind, s.title, s.file_type, s.slogan, s.slogan_mode, s.slogan_seconds, s.auto_next_seconds, s.presentation_id FROM edetail_plan_slide ps JOIN edetail_slide s ON s.id = ps.slide_id WHERE ps.plan_id = ? AND s.is_active = 1 ORDER BY ps.sort_order, ps.id", planId);
+            if (planSlides.isEmpty()) throw new IllegalStateException("No slide of this plan is available any more");
+            b = new HashMap<>(b); List<Object> pids = new ArrayList<>(); for (Map<String, Object> r : planSlides) if (!pids.contains(r.get("presentation_id"))) pids.add(r.get("presentation_id"));
+            b.put("presentationIds", pids); b.put("clientKind", plan.get("client_kind")); b.put("clientId", plan.get("client_id")); b.put("clientName", plan.get("client_name"));
+        }
         List<Long> ids = new ArrayList<>(); if (b.get("presentationIds") instanceof List<?> l) for (Object x : l) { long v = Long.parseLong(String.valueOf(x)); if (!ids.contains(v)) ids.add(v); } else ids.add(pid);
         if (ids.isEmpty() || ids.size() > 20) throw new IllegalArgumentException("Choose the brand(s) to show");
         List<Map<String, Object>> brands = new ArrayList<>();   // the chosen brands in the order chosen
@@ -65,7 +74,7 @@ public class EdetailPlayService {
         String device = b.get("device") == null ? null : b.get("device").toString(); if (device != null && device.length() > 150) device = device.substring(0, 150);
         java.sql.Date dcrDate = b.get("dcrDate") == null || b.get("dcrDate").toString().isBlank() ? null : java.sql.Date.valueOf(b.get("dcrDate").toString());
         String titles = brands.stream().map(x -> String.valueOf(x.get("title"))).collect(java.util.stream.Collectors.joining(", "));
-        long sid = 0; if (!preview) { jdbc.update("INSERT INTO edetail_session (emp_id, presentation_id, presentation_title, presentation_ids, client_kind, client_id, client_name, source, dcr_date, device) VALUES (?,?,?,?,?,?,?,?,?,?)", me, ((Number) p.get("id")).longValue(), titles.length() > 200 ? titles.substring(0, 200) : titles, ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")), kind, clientId, clientName, source, dcrDate, device);
+        long sid = 0; if (!preview) { jdbc.update("INSERT INTO edetail_session (plan_id, emp_id, presentation_id, presentation_title, presentation_ids, client_kind, client_id, client_name, source, dcr_date, device) VALUES (?,?,?,?,?,?,?,?,?,?,?)", planId, me, ((Number) p.get("id")).longValue(), titles.length() > 200 ? titles.substring(0, 200) : titles, ids.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(",")), kind, clientId, clientName, source, dcrDate, device);
         sid = jdbc.queryForObject("SELECT MAX(id) FROM edetail_session WHERE emp_id = ?", Long.class, me); }
         Map<String, Object> glob = jdbc.queryForList("SELECT * FROM edetail_presentation WHERE is_global = 1 ORDER BY id LIMIT 1").stream().findFirst().orElse(null);
         Set<Long> allowedIds = new HashSet<>(ids); if (glob != null) allowedIds.add(((Number) glob.get("id")).longValue());
@@ -74,12 +83,15 @@ public class EdetailPlayService {
         Map<String, Object> cfg = new LinkedHashMap<>(); cfg.put("sloganMode", st.get("SLOGAN_MODE")); cfg.put("sloganSeconds", Integer.parseInt(st.get("SLOGAN_SECONDS"))); cfg.put("autoNextSeconds", Integer.parseInt(st.get("AUTO_NEXT_SECONDS"))); o.put("settings", cfg);
         o.put("cover", noteFor("cover", brands, glob, st, titles, base)); o.put("end", noteFor("end", brands, glob, st, titles, base));
         List<Map<String, Object>> slides = new ArrayList<>();
-        for (Map<String, Object> br : brands) for (Map<String, Object> s : jdbc.queryForList("SELECT id, kind, title, file_type, slogan, slogan_mode, slogan_seconds, auto_next_seconds FROM edetail_slide WHERE presentation_id = ? AND is_active = 1 ORDER BY sort_order, id", br.get("id"))) {
-            Map<String, Object> m = new LinkedHashMap<>(); m.put("id", s.get("id")); m.put("kind", s.get("kind")); m.put("title", s.get("title")); m.put("brand", br.get("title")); m.put("type", s.get("file_type")); m.put("url", base + s.get("id")); m.put("slogan", s.get("slogan"));
+        Map<Object, Object> brandTitle = new HashMap<>(); for (Map<String, Object> br : brands) brandTitle.put(br.get("id"), br.get("title"));
+        List<Map<String, Object>> rows = new ArrayList<>();
+        if (planSlides != null) rows.addAll(planSlides); else for (Map<String, Object> br : brands) rows.addAll(jdbc.queryForList("SELECT id, kind, title, file_type, slogan, slogan_mode, slogan_seconds, auto_next_seconds, presentation_id FROM edetail_slide WHERE presentation_id = ? AND is_active = 1 ORDER BY sort_order, id", br.get("id")));
+        for (Map<String, Object> s : rows) {
+            Map<String, Object> m = new LinkedHashMap<>(); m.put("id", s.get("id")); m.put("kind", s.get("kind")); m.put("title", s.get("title")); m.put("brand", brandTitle.get(s.get("presentation_id"))); m.put("type", s.get("file_type")); m.put("url", base + s.get("id")); m.put("slogan", s.get("slogan"));
             m.put("sloganMode", s.get("slogan_mode") == null ? st.get("SLOGAN_MODE") : s.get("slogan_mode")); m.put("sloganSeconds", s.get("slogan_seconds") == null ? Integer.parseInt(st.get("SLOGAN_SECONDS")) : s.get("slogan_seconds")); m.put("autoNextSeconds", s.get("auto_next_seconds") == null ? Integer.parseInt(st.get("AUTO_NEXT_SECONDS")) : s.get("auto_next_seconds")); slides.add(m);
         }
         if (slides.isEmpty()) throw new IllegalStateException("This presentation has no slide yet");
-        o.put("slides", slides); return o;
+        o.put("planId", planId); o.put("slides", slides); return o;
     }
     private static boolean hasOwn(Map<String, Object> r, String c) { return r != null && (r.get(c + "_enabled") != null || r.get(c + "_title") != null || r.get(c + "_text") != null || r.get(c + "_image_path") != null); }
     /** Which cover / end note is shown: one brand -> its own note when it has one, else the global one; several brands -> the global note (when it has none, the first brand that has its own). */
@@ -111,6 +123,7 @@ public class EdetailPlayService {
             jdbc.update("INSERT INTO edetail_slide_view (session_id, label, slide_id, page_no, seconds, opens, first_at, last_at) VALUES (?,?,?,?,?,?,NOW(),NOW()) ON DUPLICATE KEY UPDATE seconds = GREATEST(seconds, VALUES(seconds)), opens = GREATEST(opens, VALUES(opens)), last_at = NOW()", sid, label, slideId, page, seconds, opens);
         }
         int total = jdbc.queryForObject("SELECT COALESCE(SUM(seconds), 0) FROM edetail_slide_view WHERE session_id = ?", Integer.class, sid), seen = jdbc.queryForObject("SELECT COUNT(DISTINCT slide_id) FROM edetail_slide_view WHERE session_id = ? AND label = 'SLIDE' AND seconds > 0", Integer.class, sid);
+        if (finish) jdbc.update("UPDATE edetail_plan SET status = 'DONE', done_at = NOW() WHERE id = ? AND status = 'PLANNED'", s.get("plan_id"));
         if (finish) jdbc.update("UPDATE edetail_session SET total_seconds = ?, slides_seen = ?, ended = 1, ended_at = NOW() WHERE id = ?", total, seen, sid); else jdbc.update("UPDATE edetail_session SET total_seconds = ?, slides_seen = ? WHERE id = ?", total, seen, sid);
         return Map.of("ok", true, "totalSeconds", total);
     }

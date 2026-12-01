@@ -87,6 +87,7 @@
         <div class="col-md-6"><div class="pk" id="cpk"><input class="form-control form-control-sm" id="cq" autocomplete="off" placeholder="Search your clients by name or code, e.g. Dr Sharma" data-i18n-ph="ed2.ph.client"><div class="dd d-none" id="cdd"></div></div><div class="mt-1" id="cchosen"></div></div>
         <div class="col-md-6"><div class="input-group input-group-sm"><span class="input-group-text" data-i18n="ed2.orName">or type a name</span><input class="form-control" id="cname" maxlength="200" placeholder="Name of the doctor / chemist, e.g. Dr R. K. Verma" data-i18n-ph="ed2.ph.name"></div></div></div>
       <div class="mt-3"><button class="btn btn-primary" onclick="startFromChoice()"><i class="bi bi-play-circle"></i> <span data-i18n="ed2.show">Show now</span></button></div></div></div>
+  <div class="card mb-2 d-none" id="planBox"><div class="card-header d-flex align-items-center gap-2"><span data-i18n="ed3.myPlans">My planned showings</span><a class="btn btn-sm btn-outline-primary ms-auto" data-i18n="ed3.openPlan" href="edetail/edetail-plan.html">Plan visuals</a></div><div class="card-body" id="planList"></div></div>
   <div class="card"><div class="card-header" data-i18n="ed2.history">My recent showings</div><div class="card-body" id="hist"></div></div>
 </div>
 <div id="player" class="pl d-none"></div>
@@ -122,11 +123,12 @@
   const fmt = (s) => s == null ? '-' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   const mediaUrl = (u) => (window.Session ? Session.ctx() : '') + u;
   window.pageInit = async function () {
+    if (QP.get('plan')) { await startSession({ planId: Number(QP.get('plan')), source: EMBED ? 'CHECKIN' : 'DIRECT', dcrDate: QP.get('dcrDate') || null }); return; }
     if (QP.get('pid') && EMBED) { const ids = QP.get('pid').split(',').map(Number); await startSession({ presentationId: ids[0], presentationIds: ids, source: QP.get('source') || 'CHECKIN', clientKind: Number(QP.get('clientKind') || 0), clientId: QP.get('clientId') || null, clientName: QP.get('clientName') || null, dcrDate: QP.get('dcrDate') || null }); return; }
     try { LIST = await Api.get(EP + '/my/presentations'); } catch (e) { SFA.toast(e.message, false); return; }
     g('restrictNote').textContent = LIST.restricted ? T('ed2.onlyGiven', 'You see only the visuals given to you') : T('ed2.allVisuals', 'All visuals');
     if (!LIST.directShow) { g('vChoose').innerHTML = `<div class="alert alert-warning">${T('ed2.directOff', 'Showing a visual outside a client check-in is switched off. Open it from the client check-in of the DCR.')}</div>`; return; }
-    drawCards(); loadClients(); loadHistory(); if (QP.get('pid')) QP.get('pid').split(',').forEach(x => pickVisual(Number(x)));
+    drawCards(); loadClients(); loadHistory(); loadPlans(); if (QP.get('pid')) QP.get('pid').split(',').forEach(x => pickVisual(Number(x)));
   };
   // ---------------------------------------------------------------- choose a visual and a client
   function drawCards() {
@@ -144,6 +146,11 @@
     const name = g('cname').value.trim();   // the client is optional: without one the showing is saved with no client
     await startSession({ presentationId: SELP[0], presentationIds: SELP.slice(), source: 'DIRECT', clientKind: CLIENT ? 1 : (name ? 2 : 0), clientId: CLIENT ? CLIENT.id : null, clientName: CLIENT ? CLIENT.name : (name || null) });
   };
+  async function loadPlans() {
+    try { const l = await Api.get(EP + '/my/plans', { query: { status: 'PLANNED' }, noLoader: true }); g('planBox').classList.toggle('d-none', !l.length);
+      g('planList').innerHTML = l.map(r => `<div class="d-flex align-items-center gap-2 border rounded p-2 mb-2"><div class="flex-grow-1"><b>${esc(r.client || T('ed3.noClient', 'No client'))}</b> <small class="text-muted">${esc(String(r.planDate || '').substring(0, 10))}</small><div class="small">${esc(r.title || '')} · ${r.slides} ${T('ed2.slides', 'slides')}</div></div><button class="btn btn-sm btn-success" onclick="startPlan(${r.id})"><i class="bi bi-play-circle"></i> ${T('ed2.show', 'Show now')}</button></div>`).join(''); } catch (e) { /* none */ }
+  }
+  window.startPlan = (id) => startSession({ planId: id, source: 'DIRECT' });
   async function loadHistory() {
     try { const l = await Api.get(EP + '/my/history', { noLoader: true }); g('hist').innerHTML = l.length ? `<div class="table-responsive"><table class="table table-sm table-striped"><thead><tr><th>${T('lms.date', 'Date')}</th><th>${T('ed2.visual', 'Visual')}</th><th>${T('ed2.client', 'Client')}</th><th>${T('ed2.source', 'From')}</th><th class="text-end">${T('ed2.time', 'Time')}</th><th class="text-end">${T('ed2.slidesSeen', 'Slides seen')}</th></tr></thead><tbody>${l.map(r => `<tr><td>${esc(dt(r.startedAt))}</td><td>${esc(r.presentation)}</td><td>${esc(r.client)}</td><td>${r.source === 'CHECKIN' ? T('ed2.checkin', 'Check-in') : T('ed2.direct', 'Direct')}</td><td class="text-end">${fmt(r.totalSeconds)}</td><td class="text-end">${r.slidesSeen}</td></tr>`).join('')}</tbody></table></div>` : `<div class="text-muted">${T('ed2.noHistory', 'Nothing shown yet')}</div>`; } catch (e) { /* none */ }
   }
