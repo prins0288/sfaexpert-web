@@ -63,6 +63,14 @@ public final class DefaultColumnRegistry {
                 col("employee", "entity.employee"), col("period", null), col("total", null), col("status", null), col("submitted", null), col("manager", null), col("admin", null));
         register("EXPENSE_DASHBOARD",
                 col("code", null), col("name", null), col("doj", null), col("state", "entity.state"), col("hq", "entity.hq"), col("manager", null), col("status", null), col("workDays", null), col("visits", null), col("da", null), col("total", null));
+        register("EDETAIL_SESSIONS",
+                col("date", null), col("code", null), col("name", null), col("manager", null), col("client", null), col("visual", null), col("source", null), col("time", null), col("slides", null), col("done", null));
+        register("EDETAIL_BY_EMP",
+                col("employee", "entity.employee"), col("showings", null), col("total", null), col("avg", null), col("slides", null));
+        register("EDETAIL_BY_PRES",
+                col("visual", null), col("showings", null), col("total", null), col("avg", null), col("slides", null));
+        register("EDETAIL_BY_SLIDE",
+                col("visual", null), col("slide", null), col("kind", null), col("showings", null), col("total", null), col("avg", null));
         register("LMS_RESULTS",
                 col("code", null), col("name", null), col("division", null), col("state", "entity.state"), col("hq", "entity.hq"), col("designation", "entity.designation"), col("manager", null), col("course", null), col("category", null), col("assigned", null), col("due", null), col("status", null), col("progress", null), col("attempts", null), col("best", null), col("completed", null));
         register("LMS_RESULTS_COURSE",

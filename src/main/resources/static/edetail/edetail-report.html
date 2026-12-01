@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>/* reverse-proxy sub-path support: make relative css/js resolve under the deploy prefix (e.g. /sfaexpert), "" locally */
+  (function(){try{var p=location.pathname,m=p.match(/^(.*?)\/u\/\d+(\/|$)/),c=m?m[1]:p.replace(/\/[^\/]*$/,'');document.write('<base href="'+(c||'')+'/">');}catch(e){}})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarSFA &middot; E-Detailing Report</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet" />
+  <link href="css/app.css" rel="stylesheet" />
+  <link href="css/app-ui.css" rel="stylesheet" />
+  <script>
+    /* Apply the saved theme (mode / layout / density / colours) BEFORE first
+       paint so there is no flash. theme.js re-applies from the server after. */
+    (function () {
+      try {
+        var d = document.documentElement, s = localStorage;
+        // theme is PER TENANT and several tenants can be signed in at once
+        // (/u/0, /u/1...), so these caches are scoped to the account slot —
+        // a shared key would paint the last-customised tenant's colours here.
+        var m = location.pathname.match(/\/u\/(\d+)(\/|$)/), q = '_u' + (m ? m[1] : '0');
+        d.setAttribute('data-theme', s.getItem('sfa_mode' + q) || 'light');
+        d.setAttribute('data-nav', s.getItem('sfa_nav' + q) || 'vertical');
+        d.setAttribute('data-density', s.getItem('sfa_density' + q) || 'comfortable');
+        var f = s.getItem('sfa_font' + q); if (f) d.style.setProperty('--sfa-font-scale', f);
+        var c = s.getItem('sfa_theme' + q);
+        if (c) { c = JSON.parse(c); var t = (c.resolved && c.resolved[c.mode]) || {};
+          for (var k in t) d.style.setProperty('--sfa-' + k, t[k]); }
+      } catch (e) {}
+    })();
+  </script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7.5rem; flex: 1 1 7.5rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  .ex-wrap { max-height: calc(100vh - 330px); min-height: 280px; overflow: auto; border: 1px solid var(--bs-border-color); border-radius: .4rem; }
+  table.ex { border-collapse: separate; border-spacing: 0; font-size: .78rem; width: max-content; min-width: 100%; }
+  table.ex th, table.ex td { border-right: 1px solid var(--bs-border-color); border-bottom: 1px solid var(--bs-border-color); padding: .25rem .4rem; vertical-align: middle; }
+  table.ex thead th { background: #0a5a78; color: #fff; position: sticky; top: 0; z-index: 3; text-align: center; white-space: nowrap; }
+  table.ex td.n { text-align: right; font-variant-numeric: tabular-nums; } table.ex td.route { min-width: 260px; } table.ex input { width: 5.4rem; text-align: right; } table.ex input.rm { width: 9rem; text-align: left; } table.ex input.bl { width: 3.6rem; }
+  table.ex tr.lv-U td { background: #d6e9ff; } table.ex tr.lv-M td { background: #ffe2a8; } table.ex tr.lv-A td { background: #e6d0ff; } table.ex tr.k-abs td { background: #ffd0d0; color: #842029; font-weight: 600; } table.ex tr.k-lv td { background: #d3f2dd; color: #0f5132; } table.ex tr.off td { color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); }
+  table.ex tfoot td { position: sticky; bottom: 0; background: #e7f0f4; font-weight: 700; z-index: 3; }
+  .lg { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; margin-right: .8rem; } .lg i { width: 1rem; height: 1rem; display: inline-block; border: 1px solid #0003; border-radius: .2rem; }
+  .flow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .78rem; } .flow span { padding: .15rem .6rem; border-radius: 1rem; background: var(--bs-tertiary-bg); } .flow span.on { background: #198754; color: #fff; } .flow span.cur { background: #fd7e14; color: #fff; }
+  tr.rp-click { cursor: pointer; }
+</style>
+<script>
+  // opened inside the popup of the Expense Dashboard (?embed=1): only the page content, no menu / header / footer
+  if (/[?&]embed=1/.test(location.search)) { var st = document.createElement('style'); st.textContent = '.sfa-sidebar,.sfa-backdrop,.sfa-main>:not(.sfa-content){display:none!important}.sfa-main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}.sfa-content{padding:.6rem!important}body{background:var(--bs-body-bg)}'; document.head.appendChild(st); }
+</script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; } .rp-kpi.bad { border-left-color: #dc3545; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; } tr.rp-click { cursor: pointer; } .rv.right { color: #0f5132; } .rv.wrong { color: #842029; }
+</style>
+</head>
+<body>
+<div id="app" data-page="edetail_report" data-title="E-Detailing Report"></div>
+<template id="pageContent">
+
+<div class="card mb-2">
+  <div class="card-header d-flex align-items-center flex-wrap gap-2"><span><i class="bi bi-easel"></i> <span data-i18n="ed.repTitle">E-Detailing Report</span></span><small class="text-muted" id="rpSub"></small>
+    <div class="card-tools ms-auto d-flex gap-2 flex-wrap"><button class="btn btn-sm sfa-btn-outline" id="rpFBtn" onclick="rpFToggle()"><i class="bi bi-sliders"></i> <span data-i18n="rep.filters">Filters</span></button>
+      <button class="btn btn-sm sfa-btn-outline" data-bs-toggle="modal" data-bs-target="#activityModal"><i class="bi bi-clock-history"></i> <span data-i18n="rep.recent">Recent</span></button></div></div>
+  <div class="card-body rp-filters" id="rpFBody"><div class="row g-2 align-items-end">
+    <div class="col-6 col-md-2"><label class="form-label" data-i18n="rep.from">From</label><input class="form-control form-control-sm" type="date" id="f_from"></div>
+    <div class="col-6 col-md-2"><label class="form-label" data-i18n="rep.to">To</label><input class="form-control form-control-sm" type="date" id="f_to"></div>
+    <div class="col-6 col-md-3"><label class="form-label" data-i18n="ed.visual">Visual</label><select class="form-select form-select-sm" id="f_pres"></select></div>
+    <div class="col-6 col-md-3"><label class="form-label" data-i18n="entity.employee">Employee</label><select class="form-select form-select-sm" id="f_emp"></select></div>
+    <div class="col-6 col-md-2"><label class="form-label" data-i18n="ed.source">From</label><select class="form-select form-select-sm" id="f_src"><option value="" data-i18n="common.all">All</option><option value="CHECKIN" data-i18n="ed2.checkin">Check-in</option><option value="DIRECT" data-i18n="ed2.direct">Direct</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label" data-i18n="ed.clientName">Client name</label><input class="form-control form-control-sm" id="f_q" maxlength="100" placeholder="e.g. Sharma" data-i18n-ph="ed.ph.client"></div>
+    <div class="col-auto ms-md-auto d-flex gap-2"><button class="btn btn-sm btn-light" onclick="rpReset()" data-i18n="rep.reset">Reset</button><button class="btn btn-sm btn-primary" onclick="rpGo()"><i class="bi bi-search"></i> <span data-i18n="rep.show">Show</span></button></div></div></div>
+</div>
+<div class="rp-kpis" id="kp"></div>
+<ul class="nav nav-pills mb-2" id="tabs"><li class="nav-item"><button class="nav-link active" data-v="log" onclick="tab('log')"><i class="bi bi-list-ul"></i> <span data-i18n="ed.tabLog">Showings</span></button></li><li class="nav-item"><button class="nav-link" data-v="emp" onclick="tab('emp')"><i class="bi bi-people"></i> <span data-i18n="ed.tabEmp">Employee-wise</span></button></li><li class="nav-item"><button class="nav-link" data-v="pres" onclick="tab('pres')"><i class="bi bi-easel"></i> <span data-i18n="ed.tabPres">Visual-wise</span></button></li><li class="nav-item"><button class="nav-link" data-v="slide" onclick="tab('slide')"><i class="bi bi-images"></i> <span data-i18n="ed.tabSlide">Slide-wise</span></button></li></ul>
+<div class="card"><div class="card-body" id="tbl"></div></div>
+<div class="modal fade" id="detModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title"><i class="bi bi-easel"></i> <span id="detTitle"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="detBody"></div><div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal" data-i18n="common.close">Close</button></div>
+</div></div></div>
+<div class="modal fade" id="activityModal" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title"><i class="bi bi-clock-history"></i> <span data-i18n="rep.recentSearches">Recent searches</span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="activityList"></div></div></div></div>
+
+</template>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/core/session.js"></script>
+<script src="js/core/endpoints.js"></script>
+<script src="js/core/http.js"></script>
+<script src="js/core/theme.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/core/i18n.js"></script>
+<script src="js/app.js"></script>
+<script src="js/core/uikit.js"></script>
+<script src="js/core/activity.js"></script>
+<script src="js/shell.js"></script>
+<script>
+
+  const T = (k, en) => (window.I18n ? I18n.t(k, en) : en);
+  const REPORT_KEY = 'edetailreport', REPORT_LABEL = 'E-Detailing Report', EP = '/api/edetail', esc = (v) => SFA.esc(v == null ? '' : v), g = (i) => document.getElementById(i);
+  let FIL = null, D = null, VIEW = 'log', ACT = null, DM = null, ROWS = [], LASTLANG = window.I18n ? I18n.lang : 'en';
+  if (window.I18n) I18n.onChange(() => { if (I18n.lang !== LASTLANG) { LASTLANG = I18n.lang; draw(); } });
+  const dt = (d) => d ? String(d).replace('T', ' ').substring(0, 16) : '';
+  const fmt = (s) => s == null ? '-' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  const opts = (list, first) => `<option value="">${first}</option>` + list.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+  const src = (s) => s === 'CHECKIN' ? T('ed2.checkin', 'Check-in') : T('ed2.direct', 'Direct');
+  window.pageInit = async function () {
+    ACT = new bootstrap.Modal('#activityModal'); DM = new bootstrap.Modal('#detModal');
+    g('activityModal').addEventListener('shown.bs.modal', () => Activity.renderInto('activityList', REPORT_KEY, applyActivity));
+    try { FIL = await Api.get(EP + '/report/filters'); } catch (e) { SFA.toast(e.message, false); return; }
+    const all = T('common.all', 'All'); g('f_pres').innerHTML = opts(FIL.presentations, all); g('f_emp').innerHTML = opts(FIL.employees, all);
+    const t = new Date(), f = new Date(t.getFullYear(), t.getMonth(), 1), iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); g('f_from').value = iso(f); g('f_to').value = iso(t);
+    await rpGo();
+  };
+  const filterState = () => ({ from: g('f_from').value, to: g('f_to').value, pres: g('f_pres').value, emp: g('f_emp').value, src: g('f_src').value, q: g('f_q').value.trim() });
+  const query = () => { const f = filterState(); return { from: f.from || undefined, to: f.to || undefined, presentationId: f.pres || undefined, empId: f.emp || undefined, source: f.src || undefined, q: f.q || undefined }; };
+  function applyActivity(f) { const set = (i, v) => g(i).value = v || ''; set('f_from', f.from); set('f_to', f.to); set('f_pres', f.pres); set('f_emp', f.emp); set('f_src', f.src); set('f_q', f.q); rpGo(); if (ACT) ACT.hide(); }
+  window.rpReset = function () { ['f_from', 'f_to', 'f_pres', 'f_emp', 'f_src', 'f_q'].forEach(i => g(i).value = ''); };
+  window.rpFToggle = function (close) { const b = g('rpFBody'), hide = close === true ? true : !b.classList.contains('d-none'); b.classList.toggle('d-none', hide); g('rpFBtn').classList.toggle('active', !hide); if (!hide) window.scrollTo(0, 0); };
+  window.rpGo = async function () {
+    try { D = await Api.get(EP + '/report', { query: query() }); ROWS = D.rows; g('rpSub').textContent = D.rows.length + ' ' + T('ed.showingsN', 'showings'); draw(); rpFToggle(true); window.scrollTo(0, 0); Activity.record(REPORT_KEY, REPORT_LABEL, filterState(), Activity.describe() + ' → ' + D.rows.length); }
+    catch (e) { SFA.toast(e.message, false); }
+  };
+  window.tab = function (v) { VIEW = v; document.querySelectorAll('#tabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.v === v)); draw(); };
+  const H = (f, k, en) => `<th data-field="${f}">${T(k, en)}</th>`;
+  function draw() {
+    if (!D) return; const k = D.kpi, kp = (l, v, c) => `<div class="rp-kpi ${c || ''}"><small>${l}</small><b>${v}</b></div>`;
+    g('kp').innerHTML = kp(T('ed.showings', 'Showings'), k.showings) + kp(T('ed.clients', 'Clients'), k.clients) + kp(T('ed.totalTime', 'Total time'), fmt(k.totalSeconds)) + kp(T('ed.avgTime', 'Average per showing'), fmt(k.avgSeconds)) + kp(T('ed.completed', 'Completed'), k.completed, 'ok');
+    const wrap = (id, key, head, body, order) => { g('tbl').innerHTML = `<table id="${id}" data-screen-key="${key}" class="table table-striped table-bordered nowrap" style="width:100%"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`; sfaDataTable('#' + id, { order: order }); };
+    if (VIEW === 'emp') { wrap('eT', 'EDETAIL_BY_EMP', `<th>${T('common.sno', 'S.No')}</th>` + H('employee', 'entity.employee', 'Employee') + H('showings', 'ed.showings', 'Showings') + H('total', 'ed.totalTime', 'Total time') + H('avg', 'ed.avgTime', 'Average per showing') + H('slides', 'ed.avgSlides', 'Avg slides seen'), D.byEmployee.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.employee)}</b></td><td class="n">${r.showings}</td><td class="n" data-order="${r.totalSeconds}">${fmt(r.totalSeconds)}</td><td class="n" data-order="${r.avgSeconds}">${fmt(r.avgSeconds)}</td><td class="n">${r.avgSlides}</td></tr>`).join(''), [[2, 'desc']]); return; }
+    if (VIEW === 'pres') { wrap('pT', 'EDETAIL_BY_PRES', `<th>${T('common.sno', 'S.No')}</th>` + H('visual', 'ed.visual', 'Visual') + H('showings', 'ed.showings', 'Showings') + H('total', 'ed.totalTime', 'Total time') + H('avg', 'ed.avgTime', 'Average per showing') + H('slides', 'ed.avgSlides', 'Avg slides seen'), D.byPresentation.map((r, i) => `<tr><td>${i + 1}</td><td><b>${esc(r.presentation)}</b></td><td class="n">${r.showings}</td><td class="n" data-order="${r.totalSeconds}">${fmt(r.totalSeconds)}</td><td class="n" data-order="${r.avgSeconds}">${fmt(r.avgSeconds)}</td><td class="n">${r.avgSlides}</td></tr>`).join(''), [[2, 'desc']]); return; }
+    if (VIEW === 'slide') { wrap('sT', 'EDETAIL_BY_SLIDE', `<th>${T('common.sno', 'S.No')}</th>` + H('visual', 'ed.visual', 'Visual') + H('slide', 'ed.slide', 'Slide') + H('kind', 'ed.kind', 'Type') + H('showings', 'ed.reached', 'Showings reached') + H('total', 'ed.totalTime', 'Total time') + H('avg', 'ed.avgSlide', 'Average on slide'), D.bySlide.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.presentation)}</td><td><b>${esc(r.slide)}</b></td><td>${esc(r.kind || '')}</td><td class="n">${r.showings}</td><td class="n" data-order="${r.totalSeconds}">${fmt(Number(r.totalSeconds))}</td><td class="n" data-order="${r.avgSeconds}">${fmt(Math.round(r.avgSeconds))}</td></tr>`).join(''), [[1, 'asc']]); return; }
+    wrap('rT', 'EDETAIL_SESSIONS', `<th>${T('common.sno', 'S.No')}</th>` + H('date', 'ed.date', 'Date') + H('code', 'ed.empCode', 'Emp code') + H('name', 'ed.name', 'Name') + H('manager', 'ed.manager', 'Manager') + H('client', 'ed2.client', 'Client') + H('visual', 'ed.visual', 'Visual') + H('source', 'ed2.source', 'From') + H('time', 'ed2.time', 'Time') + H('slides', 'ed2.slidesSeen', 'Slides seen') + H('done', 'ed.completed', 'Completed') + `<th class="no-export">${T('ed.actions', 'Actions')}</th>`,
+      ROWS.map((r, i) => `<tr class="rp-click" onclick="detail(${i})"><td>${i + 1}</td><td data-order="${esc(r.startedAt)}">${esc(dt(r.startedAt))}</td><td><b>${esc(r.empCode)}</b></td><td>${esc(r.empName)}</td><td>${esc(r.manager)}</td><td>${esc(r.client)}</td><td>${esc(r.presentation)}</td><td>${src(r.source)}</td><td class="n" data-order="${r.totalSeconds}">${fmt(r.totalSeconds)}</td><td class="n">${r.slidesSeen}/${r.totalSlides}</td><td>${r.ended ? `<span class="badge bg-success">${T('common.yes', 'Yes')}</span>` : `<span class="badge bg-secondary">${T('common.no', 'No')}</span>`}</td><td class="no-export"><button class="btn btn-sm btn-outline-secondary py-0" onclick="event.stopPropagation();detail(${i})" title="${T('lms.details', 'Details')}"><i class="bi bi-eye"></i></button></td></tr>`).join(''), [[1, 'desc']]);
+  }
+  window.detail = async function (i) {
+    const r = ROWS[i]; g('detTitle').textContent = r.client + ' - ' + r.presentation; g('detBody').innerHTML = '<div class="text-center py-4"><span class="spinner-border"></span></div>'; DM.show();
+    try { const d = await Api.get(EP + '/report/' + r.id, { noLoader: true });
+      const lab = (v) => v.label === 'COVER' ? T('ed.coverNote', 'Cover note') : v.label === 'END' ? T('ed.endNote', 'End note') : esc(v.slide) + (v.kind === 'PDF' ? ' (' + T('ed2.page', 'page') + ' ' + v.pageNo + ')' : '');
+      g('detBody').innerHTML = `<div class="d-flex flex-wrap gap-3 mb-3"><span>${T('ed.name', 'Name')}: <b>${esc(d.empName)} (${esc(d.empCode)})</b></span><span>${T('ed2.source', 'From')}: <b>${src(d.source)}</b></span><span>${T('ed.started', 'Started')}: <b>${esc(dt(d.startedAt))}</b></span><span>${T('ed.ended', 'Ended')}: <b>${esc(dt(d.endedAt)) || '-'}</b></span><span>${T('ed2.time', 'Time')}: <b>${fmt(d.totalSeconds)}</b></span><span>${T('ed2.slidesSeen', 'Slides seen')}: <b>${d.slidesSeen}/${d.slideCount}</b></span></div>
+        <div class="table-responsive"><table class="table table-sm table-striped"><thead><tr><th>${T('ed.slide', 'Slide')}</th><th class="text-end">${T('ed2.time', 'Time')}</th><th class="text-end">${T('ed.opens', 'Opened')}</th></tr></thead><tbody>${d.views.map(v => `<tr><td>${lab(v)}</td><td class="text-end">${fmt(v.seconds)}</td><td class="text-end">${v.opens}</td></tr>`).join('') || '<tr><td colspan="3" class="text-muted">-</td></tr>'}</tbody></table></div>`;
+    } catch (e) { g('detBody').innerHTML = `<div class="text-danger">${esc(e.message)}</div>`; }
+  };
+
+</script>
+</body>
+</html>
