@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>/* reverse-proxy sub-path support: make relative css/js resolve under the deploy prefix (e.g. /sfaexpert), "" locally */
+  (function(){try{var p=location.pathname,m=p.match(/^(.*?)\/u\/\d+(\/|$)/),c=m?m[1]:p.replace(/\/[^\/]*$/,'');document.write('<base href="'+(c||'')+'/">');}catch(e){}})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarSFA &middot; Assign Training</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet" />
+  <link href="css/app.css" rel="stylesheet" />
+  <link href="css/app-ui.css" rel="stylesheet" />
+  <script>
+    /* Apply the saved theme (mode / layout / density / colours) BEFORE first
+       paint so there is no flash. theme.js re-applies from the server after. */
+    (function () {
+      try {
+        var d = document.documentElement, s = localStorage;
+        // theme is PER TENANT and several tenants can be signed in at once
+        // (/u/0, /u/1...), so these caches are scoped to the account slot —
+        // a shared key would paint the last-customised tenant's colours here.
+        var m = location.pathname.match(/\/u\/(\d+)(\/|$)/), q = '_u' + (m ? m[1] : '0');
+        d.setAttribute('data-theme', s.getItem('sfa_mode' + q) || 'light');
+        d.setAttribute('data-nav', s.getItem('sfa_nav' + q) || 'vertical');
+        d.setAttribute('data-density', s.getItem('sfa_density' + q) || 'comfortable');
+        var f = s.getItem('sfa_font' + q); if (f) d.style.setProperty('--sfa-font-scale', f);
+        var c = s.getItem('sfa_theme' + q);
+        if (c) { c = JSON.parse(c); var t = (c.resolved && c.resolved[c.mode]) || {};
+          for (var k in t) d.style.setProperty('--sfa-' + k, t[k]); }
+      } catch (e) {}
+    })();
+  </script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7.5rem; flex: 1 1 7.5rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  .ex-wrap { max-height: calc(100vh - 330px); min-height: 280px; overflow: auto; border: 1px solid var(--bs-border-color); border-radius: .4rem; }
+  table.ex { border-collapse: separate; border-spacing: 0; font-size: .78rem; width: max-content; min-width: 100%; }
+  table.ex th, table.ex td { border-right: 1px solid var(--bs-border-color); border-bottom: 1px solid var(--bs-border-color); padding: .25rem .4rem; vertical-align: middle; }
+  table.ex thead th { background: #0a5a78; color: #fff; position: sticky; top: 0; z-index: 3; text-align: center; white-space: nowrap; }
+  table.ex td.n { text-align: right; font-variant-numeric: tabular-nums; } table.ex td.route { min-width: 260px; } table.ex input { width: 5.4rem; text-align: right; } table.ex input.rm { width: 9rem; text-align: left; } table.ex input.bl { width: 3.6rem; }
+  table.ex tr.lv-U td { background: #d6e9ff; } table.ex tr.lv-M td { background: #ffe2a8; } table.ex tr.lv-A td { background: #e6d0ff; } table.ex tr.k-abs td { background: #ffd0d0; color: #842029; font-weight: 600; } table.ex tr.k-lv td { background: #d3f2dd; color: #0f5132; } table.ex tr.off td { color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); }
+  table.ex tfoot td { position: sticky; bottom: 0; background: #e7f0f4; font-weight: 700; z-index: 3; }
+  .lg { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; margin-right: .8rem; } .lg i { width: 1rem; height: 1rem; display: inline-block; border: 1px solid #0003; border-radius: .2rem; }
+  .flow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .78rem; } .flow span { padding: .15rem .6rem; border-radius: 1rem; background: var(--bs-tertiary-bg); } .flow span.on { background: #198754; color: #fff; } .flow span.cur { background: #fd7e14; color: #fff; }
+  tr.rp-click { cursor: pointer; }
+</style>
+<script>
+  // opened inside the popup of the Expense Dashboard (?embed=1): only the page content, no menu / header / footer
+  if (/[?&]embed=1/.test(location.search)) { var st = document.createElement('style'); st.textContent = '.sfa-sidebar,.sfa-backdrop,.sfa-main>:not(.sfa-content){display:none!important}.sfa-main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}.sfa-content{padding:.6rem!important}body{background:var(--bs-body-bg)}'; document.head.appendChild(st); }
+</script>
+<style>
+  .pk { position: relative; } .pk .chips { display: flex; flex-wrap: wrap; gap: .25rem; margin-bottom: .25rem; min-height: 1.4rem; }
+  .pk .dd { position: absolute; z-index: 20; background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-radius: .4rem; box-shadow: 0 4px 14px #0003; min-width: 100%; max-height: 220px; overflow: auto; } .pk .dd div { padding: .3rem .6rem; cursor: pointer; font-size: .82rem; } .pk .dd div:hover { background: var(--bs-tertiary-bg); }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+</style>
+</head>
+<body>
+<div id="app" data-page="lms_assign" data-title="Assign Training"></div>
+<template id="pageContent">
+
+<div class="card mb-2"><div class="card-header"><i class="bi bi-person-plus"></i> <span data-i18n="lms.assignTitle">Assign training</span></div>
+  <div class="card-body rp-filters"><div class="small text-muted mb-2" data-i18n="lms.assignHelp">Choose the course, then who gets it: any mix of division, state, HQ, designation and users (blank = any). A manager can give only to his own team.</div>
+    <div class="row g-2">
+      <div class="col-md-5"><label class="form-label" data-i18n="lms.course">Course / induction</label><select class="form-select form-select-sm" id="a_course" onchange="courseCh()"></select></div>
+      <div class="col-6 col-md-3"><label class="form-label" data-i18n="lms.lastDate">Last date to finish</label><input class="form-control form-control-sm" type="date" id="a_due"></div>
+      <div class="col-6 col-md-2"><label class="form-label" data-i18n="lms.orDays">or days from today</label><input class="form-control form-control-sm" type="number" min="1" id="a_days" placeholder="7"></div>
+      <div class="col-md-6"><label class="form-label" data-i18n="lms.division">Division</label><div class="pk" id="pk_div"></div></div>
+      <div class="col-md-6"><label class="form-label" data-i18n="entity.state">State</label><div class="pk" id="pk_st"></div></div>
+      <div class="col-md-6"><label class="form-label" data-i18n="entity.hq">HQ</label><div class="pk" id="pk_hq"></div></div>
+      <div class="col-md-6"><label class="form-label" data-i18n="entity.designation">Designation</label><div class="pk" id="pk_ds"></div></div>
+      <div class="col-12"><label class="form-label" data-i18n="lms.users">Users</label><div class="pk" id="pk_em"></div></div>
+      <div class="col-12 d-none" id="autoBox"><div class="border rounded p-2"><label class="small"><input type="checkbox" id="a_auto" onchange="document.getElementById('a_from').disabled=!this.checked"> <b data-i18n="lms.autoNew">Also give it to everyone who joins later and matches this choice (induction for every new joiner)</b></label>
+        <div class="mt-1 d-flex align-items-center gap-2 small"><span data-i18n="lms.joinedFrom">Only employees who joined on or after</span> <input class="form-control form-control-sm" style="max-width:11rem" type="date" id="a_from" disabled></div></div></div>
+    </div>
+    <div class="mt-2 d-flex flex-wrap gap-2 align-items-center"><button class="btn btn-sm btn-outline-primary" onclick="preview()"><i class="bi bi-eye"></i> <span data-i18n="lms.preview">Who will get it</span></button><button class="btn btn-sm btn-primary" onclick="give()"><i class="bi bi-send-check"></i> <span data-i18n="lms.give">Assign</span></button><button class="btn btn-sm btn-light" onclick="resetForm()" data-i18n="rep.reset">Reset</button></div>
+    <div id="pv" class="alert alert-info py-2 mt-2 d-none"></div></div></div>
+<div class="card"><div class="card-header" data-i18n="lms.history">What was given (history)</div><div class="card-body" id="hist"></div></div>
+
+</template>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/core/session.js"></script>
+<script src="js/core/endpoints.js"></script>
+<script src="js/core/http.js"></script>
+<script src="js/core/theme.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/core/i18n.js"></script>
+<script src="js/app.js"></script>
+<script src="js/core/uikit.js"></script>
+<script src="js/core/activity.js"></script>
+<script src="js/shell.js"></script>
+<script>
+
+  const T = (k, en) => (window.I18n ? I18n.t(k, en) : en);
+  const EP = '/api/lms', esc = (v) => SFA.esc(v == null ? '' : v), g = (i) => document.getElementById(i);
+  let F = null, SEL = { div: [], st: [], hq: [], ds: [], em: [] }, PK = {}, LASTLANG = window.I18n ? I18n.lang : 'en', RULES = [];
+  const dt = (d) => d ? String(d).replace('T', ' ').substring(0, 16) : '-';
+  window.pageInit = async function () {
+    try { F = await Api.get(EP + '/assign/filters'); } catch (e) { SFA.toast(e.message, false); return; }
+    g('a_course').innerHTML = '<option value="">' + T('lms.chooseCourse', 'Choose a course') + '</option>' + F.courses.map(c => `<option value="${c.id}" data-days="${c.dueDays || ''}">${esc(c.title)} (${T('lms.cat.' + c.category, c.category)})</option>`).join('');
+    PK = { div: [F.divisions, 'pk_div', T('lms.ph.pick', 'Type to search, click to add')], st: [F.states, 'pk_st'], hq: [F.hqs, 'pk_hq'], ds: [F.designations, 'pk_ds'], em: [F.employees, 'pk_em'] };
+    Object.keys(PK).forEach(k => mount(k)); g('autoBox').classList.toggle('d-none', !F.canAuto); await hist();
+  };
+  if (window.I18n) I18n.onChange(() => { if (I18n.lang !== LASTLANG) { LASTLANG = I18n.lang; drawHist(); } });
+  // a small searchable multi picker: chips of the chosen + a box that lists the matches
+  function mount(k) {
+    const [items, id] = PK[k], box = g(id); box.innerHTML = '<div class="chips"></div><input class="form-control form-control-sm" autocomplete="off" placeholder="' + T('lms.ph.pick', 'Type to search, click to add') + '"><div class="dd d-none"></div>';
+    const chips = box.querySelector('.chips'), inp = box.querySelector('input'), dd = box.querySelector('.dd');
+    const draw = () => { chips.innerHTML = SEL[k].map((x, i) => `<span class="badge text-bg-primary">${esc(x.name)} <a href="#" class="text-white text-decoration-none" data-i="${i}">&times;</a></span>`).join(''); chips.querySelectorAll('a').forEach(a => a.onclick = (e) => { e.preventDefault(); SEL[k].splice(+a.dataset.i, 1); draw(); }); };
+    const show = () => { const q = inp.value.trim().toLowerCase(); const l = items.filter(x => !SEL[k].some(s => String(s.id) === String(x.id)) && (!q || x.name.toLowerCase().includes(q))).slice(0, 40); dd.innerHTML = l.map((x, i) => `<div data-i="${i}">${esc(x.name)}</div>`).join('') || `<div class="text-muted">-</div>`; dd.classList.remove('d-none'); dd.onclick = (e) => { const d = e.target.closest('div[data-i]'); if (!d) return; SEL[k].push(l[+d.dataset.i]); inp.value = ''; draw(); show(); inp.focus(); }; };
+    inp.onfocus = show; inp.oninput = show; document.addEventListener('click', (e) => { if (!box.contains(e.target)) dd.classList.add('d-none'); }); box._draw = draw; draw();
+  }
+  window.courseCh = function () { const o = g('a_course').selectedOptions[0]; g('a_days').placeholder = o && o.dataset.days ? o.dataset.days : '7'; g('pv').classList.add('d-none'); };
+  window.resetForm = function () { Object.keys(SEL).forEach(k => { SEL[k] = []; g(PK[k][1])._draw(); }); g('a_due').value = g('a_days').value = ''; g('a_course').value = ''; g('a_auto').checked = false; g('a_from').value = ''; g('a_from').disabled = true; g('pv').classList.add('d-none'); };
+  const body = () => ({ courseId: g('a_course').value, divisions: SEL.div.map(x => x.id), states: SEL.st.map(x => x.id), hqs: SEL.hq.map(x => x.id), designations: SEL.ds.map(x => x.id), emps: SEL.em.map(x => x.id), dueDate: g('a_due').value || null, dueDays: g('a_days').value || null, autoNew: g('a_auto').checked, effectiveFrom: g('a_from').value || null });
+  window.preview = async function () {
+    try { const r = await Api.post(EP + '/assign/preview', body()); const v = g('pv'); v.classList.remove('d-none'); v.innerHTML = `<b>${r.count}</b> ${T('lms.employeesGet', 'employees match')}${r.everyone ? ' (' + (F.canAuto ? T('lms.everyoneAdmin', 'everyone') : T('lms.myTeam', 'your whole team')) + ')' : ''}${r.alreadyHave ? ' · ' + r.alreadyHave + ' ' + T('lms.alreadyHave', 'already have this course') : ''}<div class="small mt-1">${r.names.map(esc).join(', ')}${r.count > r.names.length ? ' …' : ''}</div>`; }
+    catch (e) { SFA.toast(e.message, false); }
+  };
+  window.give = async function () {
+    if (!g('a_course').value) { SFA.toast(T('lms.chooseCourse', 'Choose a course'), false); return; }
+    let pv; try { pv = await Api.post(EP + '/assign/preview', body(), { noLoader: true }); } catch (e) { SFA.toast(e.message, false); return; }
+    if (!confirm(T('lms.confirmGive', 'Give this course to') + ' ' + pv.count + ' ' + T('lms.employees', 'employees') + '?')) return;
+    try { const r = await Api.post(EP + '/assign', body()); SFA.toast(T('lms.assignedMsg', 'Assigned') + ': ' + r.assigned + (r.alreadyHad ? ', ' + T('lms.alreadyHad', 'already had it') + ': ' + r.alreadyHad : ''), true); g('pv').classList.add('d-none'); await hist(); } catch (e) { SFA.toast(e.message, false); }
+  };
+  async function hist() { try { RULES = await Api.get(EP + '/assign/rules', { noLoader: true }); drawHist(); } catch (e) { g('hist').innerHTML = `<div class="text-danger">${esc(e.message)}</div>`; } }
+  function drawHist() {
+    g('hist').innerHTML = RULES.length ? `<div class="table-responsive"><table class="table table-sm table-striped align-middle"><thead><tr><th>${T('lms.date', 'Date')}</th><th>${T('lms.course', 'Course')}</th><th>${T('lms.givenTo', 'Given to')}</th><th class="text-end">${T('lms.count', 'Employees')}</th><th>${T('lms.by', 'By')}</th><th>${T('lms.status', 'Status')}</th><th></th></tr></thead><tbody>
+      ${RULES.map(r => `<tr><td>${esc(dt(r.createdAt))}</td><td><b>${esc(r.course)}</b></td><td>${esc(r.label)}</td><td class="text-end">${r.assignedCount}</td><td>${esc(r.createdBy)}</td><td>${r.autoNew ? (r.active ? `<span class="badge bg-info text-dark">${T('lms.autoOn', 'Auto for new joiners')}</span>` : `<span class="badge bg-secondary">${T('lms.autoOff', 'Auto stopped')}</span>`) : ''}</td><td>${r.autoNew && r.active && F.canAuto ? `<button class="btn btn-sm btn-outline-danger py-0" onclick="stopRule(${r.id})">${T('lms.stopAuto', 'Stop auto')}</button>` : ''}</td></tr>`).join('')}</tbody></table></div>` : `<div class="text-muted text-center py-3">${T('lms.noHistory', 'Nothing given yet')}</div>`;
+  }
+  window.stopRule = async function (id) { if (!confirm(T('lms.confirmStop', 'Stop giving this course to new joiners?'))) return; try { await Api.post(EP + '/assign/rules/' + id + '/stop', {}); await hist(); } catch (e) { SFA.toast(e.message, false); } };
+
+</script>
+</body>
+</html>

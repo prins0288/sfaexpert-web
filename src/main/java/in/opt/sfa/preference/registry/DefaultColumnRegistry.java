@@ -63,6 +63,10 @@ public final class DefaultColumnRegistry {
                 col("employee", "entity.employee"), col("period", null), col("total", null), col("status", null), col("submitted", null), col("manager", null), col("admin", null));
         register("EXPENSE_DASHBOARD",
                 col("code", null), col("name", null), col("doj", null), col("state", "entity.state"), col("hq", "entity.hq"), col("manager", null), col("status", null), col("workDays", null), col("visits", null), col("da", null), col("total", null));
+        register("LMS_RESULTS",
+                col("code", null), col("name", null), col("division", null), col("state", "entity.state"), col("hq", "entity.hq"), col("designation", "entity.designation"), col("manager", null), col("course", null), col("category", null), col("assigned", null), col("due", null), col("status", null), col("progress", null), col("attempts", null), col("best", null), col("completed", null));
+        register("LMS_RESULTS_COURSE",
+                col("course", null), col("assigned", null), col("passed", null), col("failed", null), col("pending", null), col("passRate", null), col("avg", null));
         register("PARTY_INVENTORY",
                 col("employee", "entity.employee"), col("party", null), col("state", "entity.state"), col("period", null), col("items", null), col("closing", null), col("value", null), col("file", null), col("updated", null));
         register("SENIOR_CLIENT",

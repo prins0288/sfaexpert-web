@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>/* reverse-proxy sub-path support: make relative css/js resolve under the deploy prefix (e.g. /sfaexpert), "" locally */
+  (function(){try{var p=location.pathname,m=p.match(/^(.*?)\/u\/\d+(\/|$)/),c=m?m[1]:p.replace(/\/[^\/]*$/,'');document.write('<base href="'+(c||'')+'/">');}catch(e){}})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarSFA &middot; Courses</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet" />
+  <link href="css/app.css" rel="stylesheet" />
+  <link href="css/app-ui.css" rel="stylesheet" />
+  <script>
+    /* Apply the saved theme (mode / layout / density / colours) BEFORE first
+       paint so there is no flash. theme.js re-applies from the server after. */
+    (function () {
+      try {
+        var d = document.documentElement, s = localStorage;
+        // theme is PER TENANT and several tenants can be signed in at once
+        // (/u/0, /u/1...), so these caches are scoped to the account slot —
+        // a shared key would paint the last-customised tenant's colours here.
+        var m = location.pathname.match(/\/u\/(\d+)(\/|$)/), q = '_u' + (m ? m[1] : '0');
+        d.setAttribute('data-theme', s.getItem('sfa_mode' + q) || 'light');
+        d.setAttribute('data-nav', s.getItem('sfa_nav' + q) || 'vertical');
+        d.setAttribute('data-density', s.getItem('sfa_density' + q) || 'comfortable');
+        var f = s.getItem('sfa_font' + q); if (f) d.style.setProperty('--sfa-font-scale', f);
+        var c = s.getItem('sfa_theme' + q);
+        if (c) { c = JSON.parse(c); var t = (c.resolved && c.resolved[c.mode]) || {};
+          for (var k in t) d.style.setProperty('--sfa-' + k, t[k]); }
+      } catch (e) {}
+    })();
+  </script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7.5rem; flex: 1 1 7.5rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  .ex-wrap { max-height: calc(100vh - 330px); min-height: 280px; overflow: auto; border: 1px solid var(--bs-border-color); border-radius: .4rem; }
+  table.ex { border-collapse: separate; border-spacing: 0; font-size: .78rem; width: max-content; min-width: 100%; }
+  table.ex th, table.ex td { border-right: 1px solid var(--bs-border-color); border-bottom: 1px solid var(--bs-border-color); padding: .25rem .4rem; vertical-align: middle; }
+  table.ex thead th { background: #0a5a78; color: #fff; position: sticky; top: 0; z-index: 3; text-align: center; white-space: nowrap; }
+  table.ex td.n { text-align: right; font-variant-numeric: tabular-nums; } table.ex td.route { min-width: 260px; } table.ex input { width: 5.4rem; text-align: right; } table.ex input.rm { width: 9rem; text-align: left; } table.ex input.bl { width: 3.6rem; }
+  table.ex tr.lv-U td { background: #d6e9ff; } table.ex tr.lv-M td { background: #ffe2a8; } table.ex tr.lv-A td { background: #e6d0ff; } table.ex tr.k-abs td { background: #ffd0d0; color: #842029; font-weight: 600; } table.ex tr.k-lv td { background: #d3f2dd; color: #0f5132; } table.ex tr.off td { color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); }
+  table.ex tfoot td { position: sticky; bottom: 0; background: #e7f0f4; font-weight: 700; z-index: 3; }
+  .lg { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; margin-right: .8rem; } .lg i { width: 1rem; height: 1rem; display: inline-block; border: 1px solid #0003; border-radius: .2rem; }
+  .flow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .78rem; } .flow span { padding: .15rem .6rem; border-radius: 1rem; background: var(--bs-tertiary-bg); } .flow span.on { background: #198754; color: #fff; } .flow span.cur { background: #fd7e14; color: #fff; }
+  tr.rp-click { cursor: pointer; }
+</style>
+<script>
+  // opened inside the popup of the Expense Dashboard (?embed=1): only the page content, no menu / header / footer
+  if (/[?&]embed=1/.test(location.search)) { var st = document.createElement('style'); st.textContent = '.sfa-sidebar,.sfa-backdrop,.sfa-main>:not(.sfa-content){display:none!important}.sfa-main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}.sfa-content{padding:.6rem!important}body{background:var(--bs-body-bg)}'; document.head.appendChild(st); }
+</script>
+<style>
+  .rte { min-height: 160px; border: 1px solid var(--bs-border-color); border-radius: .4rem; padding: .6rem; overflow: auto; background: var(--bs-body-bg); }
+  .row-item { display: flex; align-items: center; gap: .5rem; padding: .5rem .7rem; border-bottom: 1px solid var(--bs-border-color); } .row-item .t { flex: 1; min-width: 0; }
+  .optrow { display: flex; gap: .4rem; align-items: center; margin-bottom: .35rem; }
+</style>
+</head>
+<body>
+<div id="app" data-page="lms_courses" data-title="Courses"></div>
+<template id="pageContent">
+
+<div class="card"><div class="card-header d-flex align-items-center gap-2"><span><i class="bi bi-journal-richtext"></i> <span data-i18n="lms.courses">Courses and inductions</span></span><button class="btn btn-sm btn-primary ms-auto" onclick="editCourse(null)"><i class="bi bi-plus-lg"></i> <span data-i18n="lms.newCourse">New course</span></button></div>
+  <div class="card-body" id="clist"></div></div>
+<div class="modal fade" id="courseModal" tabindex="-1" data-bs-backdrop="static"><div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title"><i class="bi bi-journal-richtext"></i> <span id="cmTitle"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body"><ul class="nav nav-tabs mb-3" id="cmTabs"><li class="nav-item"><button class="nav-link active" data-t="d" onclick="cmTab('d')" data-i18n="lms.details">Details</button></li><li class="nav-item"><button class="nav-link" data-t="l" onclick="cmTab('l')"><span data-i18n="lms.lessons">Lessons</span> <span class="badge bg-secondary" id="cntL"></span></button></li><li class="nav-item"><button class="nav-link" data-t="q" onclick="cmTab('q')"><span data-i18n="lms.test">Test</span> <span class="badge bg-secondary" id="cntQ"></span></button></li></ul>
+    <div id="tabD"><div class="row g-2">
+      <div class="col-md-8"><label class="form-label small fw-semibold" data-i18n="lms.title">Title</label><input class="form-control form-control-sm" id="c_title" maxlength="200" placeholder="Company Induction" data-i18n-ph="lms.ph.title"></div>
+      <div class="col-md-4"><label class="form-label small fw-semibold" data-i18n="lms.category">Category</label><select class="form-select form-select-sm" id="c_cat"><option value="INDUCTION" data-i18n="lms.cat.INDUCTION">Induction</option><option value="TRAINING" data-i18n="lms.cat.TRAINING">Training</option><option value="PRODUCT" data-i18n="lms.cat.PRODUCT">Product</option><option value="COMPLIANCE" data-i18n="lms.cat.COMPLIANCE">Compliance</option><option value="OTHER" data-i18n="lms.cat.OTHER">Other</option></select></div>
+      <div class="col-12"><label class="form-label small fw-semibold" data-i18n="lms.description">Description</label><textarea class="form-control form-control-sm" id="c_desc" rows="2" maxlength="3000" placeholder="What the employee will learn" data-i18n-ph="lms.ph.desc"></textarea></div>
+      <div class="col-6 col-md-3"><label class="form-label small fw-semibold" data-i18n="lms.passPercent">Pass mark (%)</label><input class="form-control form-control-sm" id="c_pass" type="number" min="1" max="100" value="70" placeholder="70"></div>
+      <div class="col-6 col-md-3"><label class="form-label small fw-semibold" data-i18n="lms.maxAttempts">Attempts (0 = unlimited)</label><input class="form-control form-control-sm" id="c_att" type="number" min="0" max="20" value="3" placeholder="3"></div>
+      <div class="col-6 col-md-3"><label class="form-label small fw-semibold" data-i18n="lms.timeLimit">Test time (minutes, 0 = none)</label><input class="form-control form-control-sm" id="c_time" type="number" min="0" value="0" placeholder="30"></div>
+      <div class="col-6 col-md-3"><label class="form-label small fw-semibold" data-i18n="lms.dueDays">Days to finish</label><input class="form-control form-control-sm" id="c_due" type="number" min="1" placeholder="7"></div>
+      <div class="col-12 d-flex flex-wrap gap-4 small"><label><input type="checkbox" id="c_shuf" checked> <span data-i18n="lms.shuffle">Shuffle questions and options</span></label><label><input type="checkbox" id="c_cert" checked> <span data-i18n="lms.certOn">Give a certificate when passed</span></label><label><input type="checkbox" id="c_on" checked> <span data-i18n="lms.active">Course is on</span></label></div>
+      <div class="col-12"><button class="btn btn-primary" onclick="saveCourse()"><i class="bi bi-check2"></i> <span data-i18n="common.save">Save</span></button> <small class="text-muted ms-2 d-none" id="addHint" data-i18n="lms.addHint">Save the details first, then add lessons and the test.</small></div></div></div>
+    <div id="tabL" class="d-none"><div class="d-flex mb-2"><button class="btn btn-sm btn-primary ms-auto" onclick="editLesson(null)"><i class="bi bi-plus-lg"></i> <span data-i18n="lms.addLesson">Add lesson</span></button></div><div id="llist" class="border rounded"></div></div>
+    <div id="tabQ" class="d-none"><div class="d-flex mb-2 align-items-center"><small class="text-muted" id="qInfo"></small><button class="btn btn-sm btn-primary ms-auto" onclick="editQuestion(null)"><i class="bi bi-plus-lg"></i> <span data-i18n="lms.addQuestion">Add question</span></button></div><div id="qlist" class="border rounded"></div></div>
+  </div>
+</div></div></div>
+<div class="modal fade" id="lessonModal" tabindex="-1" data-bs-backdrop="static"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title" data-i18n="lms.lesson">Lesson</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body"><div class="row g-2">
+    <div class="col-md-4"><label class="form-label small fw-semibold" data-i18n="lms.kind">Type</label><select class="form-select form-select-sm" id="l_kind" onchange="kindCh()"><option value="TEXT" data-i18n="lms.k.TEXT">Text</option><option value="VIDEO" data-i18n="lms.k.VIDEO">Video (web link)</option><option value="FILE" data-i18n="lms.k.FILE">File (pdf, ppt, doc, xls, image)</option><option value="LINK" data-i18n="lms.k.LINK">Web link (opens in a new tab)</option></select></div>
+    <div class="col-md-8"><label class="form-label small fw-semibold" data-i18n="lms.title">Title</label><input class="form-control form-control-sm" id="l_title" maxlength="200" placeholder="Welcome message" data-i18n-ph="lms.ph.ltitle"></div>
+    <div class="col-12" id="rowText"><label class="form-label small fw-semibold" data-i18n="lms.text">Lesson text</label><div class="btn-group btn-group-sm mb-1"><button class="btn btn-outline-secondary" onclick="lf('bold')"><i class="bi bi-type-bold"></i></button><button class="btn btn-outline-secondary" onclick="lf('italic')"><i class="bi bi-type-italic"></i></button><button class="btn btn-outline-secondary" onclick="lf('underline')"><i class="bi bi-type-underline"></i></button><button class="btn btn-outline-secondary" onclick="lf('insertUnorderedList')"><i class="bi bi-list-ul"></i></button><button class="btn btn-outline-secondary" onclick="lf('insertOrderedList')"><i class="bi bi-list-ol"></i></button><button class="btn btn-outline-secondary" onclick="lf('formatBlock','H3')">H</button></div><div class="rte" id="l_text" contenteditable="true"></div></div>
+    <div class="col-12 d-none" id="rowUrl"><label class="form-label small fw-semibold" data-i18n="lms.url">Web link (https://)</label><input class="form-control form-control-sm" id="l_url" maxlength="480" placeholder="https://www.youtube.com/watch?v=xxxxxxxxxxx" data-i18n-ph="lms.ph.url"><small class="text-muted" data-i18n="lms.videoHint">YouTube and Vimeo links play on the page; other links open in a new tab.</small></div>
+    <div class="col-12 d-none" id="rowFile"><label class="form-label small fw-semibold" data-i18n="lms.file">File (up to 25 MB)</label><input class="form-control form-control-sm" type="file" id="l_file" accept=".pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg,.gif,.webp"><small class="text-muted" id="l_fileNow"></small></div>
+    <div class="col-6 col-md-4"><label class="form-label small fw-semibold" data-i18n="lms.minSeconds">Stay at least (seconds)</label><input class="form-control form-control-sm" id="l_min" type="number" min="0" value="0" placeholder="30"></div>
+  </div></div>
+  <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal" data-i18n="common.close">Close</button><button class="btn btn-primary" onclick="saveLesson()"><i class="bi bi-check2"></i> <span data-i18n="common.save">Save</span></button></div>
+</div></div></div>
+<div class="modal fade" id="qModal" tabindex="-1" data-bs-backdrop="static"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title" data-i18n="lms.question">Question</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body"><div class="row g-2">
+    <div class="col-12"><label class="form-label small fw-semibold" data-i18n="lms.qText">Question</label><textarea class="form-control form-control-sm" id="q_text" rows="2" maxlength="2000" placeholder="What does HQ stand for?" data-i18n-ph="lms.ph.q"></textarea></div>
+    <div class="col-6 col-md-4"><label class="form-label small fw-semibold" data-i18n="lms.qType">Answer type</label><select class="form-select form-select-sm" id="q_type" onchange="qTypeCh()"><option value="SINGLE" data-i18n="lms.q.SINGLE">One right answer</option><option value="MULTI" data-i18n="lms.q.MULTI">Many right answers</option></select></div>
+    <div class="col-6 col-md-2"><label class="form-label small fw-semibold" data-i18n="lms.marksL">Marks</label><input class="form-control form-control-sm" id="q_marks" type="number" min="1" value="1" placeholder="1"></div>
+    <div class="col-12"><label class="form-label small fw-semibold" data-i18n="lms.options">Options (tick the right one)</label><div id="q_opts"></div><button class="btn btn-sm btn-outline-secondary" onclick="addOpt()"><i class="bi bi-plus"></i> <span data-i18n="lms.addOption">Add option</span></button></div>
+    <div class="col-12"><label class="form-label small fw-semibold" data-i18n="lms.explanation">Explanation (shown after the course is finished)</label><input class="form-control form-control-sm" id="q_exp" maxlength="500" placeholder="HQ means Head Quarter, the base town of the employee" data-i18n-ph="lms.ph.exp"></div>
+  </div></div>
+  <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal" data-i18n="common.close">Close</button><button class="btn btn-primary" onclick="saveQuestion()"><i class="bi bi-check2"></i> <span data-i18n="common.save">Save</span></button></div>
+</div></div></div>
+
+</template>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/core/session.js"></script>
+<script src="js/core/endpoints.js"></script>
+<script src="js/core/http.js"></script>
+<script src="js/core/theme.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/core/i18n.js"></script>
+<script src="js/app.js"></script>
+<script src="js/core/uikit.js"></script>
+<script src="js/core/activity.js"></script>
+<script src="js/shell.js"></script>
+<script>
+
+  const T = (k, en) => (window.I18n ? I18n.t(k, en) : en);
+  const EP = '/api/lms', esc = (v) => SFA.esc(v == null ? '' : v), g = (i) => document.getElementById(i);
+  let LIST = [], CUR = null, CM = null, LMD = null, QM = null, EDL = null, EDQ = null, LASTLANG = window.I18n ? I18n.lang : 'en';
+  if (window.I18n) I18n.onChange(() => { if (I18n.lang !== LASTLANG) { LASTLANG = I18n.lang; drawList(); } });
+  window.pageInit = async function () { CM = new bootstrap.Modal('#courseModal'); LMD = new bootstrap.Modal('#lessonModal'); QM = new bootstrap.Modal('#qModal'); await load(); };
+  async function load() { try { LIST = await Api.get(EP + '/courses'); drawList(); } catch (e) { g('clist').innerHTML = `<div class="text-danger">${esc(e.message)}</div>`; } }
+  function drawList() {
+    g('clist').innerHTML = LIST.length ? `<div class="table-responsive"><table class="table table-sm table-striped align-middle"><thead><tr><th>${T('lms.title', 'Title')}</th><th>${T('lms.category', 'Category')}</th><th class="text-end">${T('lms.lessons', 'Lessons')}</th><th class="text-end">${T('lms.questions', 'Questions')}</th><th class="text-end">${T('lms.assignedN', 'Given to')}</th><th class="text-end">${T('lms.st.PASSED', 'Passed')}</th><th>${T('lms.status', 'Status')}</th><th></th></tr></thead><tbody>
+      ${LIST.map((c, i) => `<tr><td><b>${esc(c.title)}</b></td><td><span class="badge text-bg-light border">${T('lms.cat.' + c.category, c.category)}</span></td><td class="text-end">${c.lessons}</td><td class="text-end">${c.questions}</td><td class="text-end">${c.assigned}</td><td class="text-end">${c.passed}</td><td>${c.active ? `<span class="badge bg-success">${T('lms.on', 'On')}</span>` : `<span class="badge bg-secondary">${T('lms.off', 'Off')}</span>`}</td>
+        <td class="text-nowrap"><button class="btn btn-sm btn-outline-primary py-0" onclick="editCourse(${c.id})"><i class="bi bi-pencil"></i> ${T('lms.edit', 'Edit')}</button> <button class="btn btn-sm btn-outline-danger py-0" onclick="delCourse(${c.id})"><i class="bi bi-trash"></i></button></td></tr>`).join('')}</tbody></table></div>`
+      : `<div class="text-center text-muted py-4"><i class="bi bi-journal-richtext fs-1 d-block mb-2"></i>${T('lms.noCourses', 'No course yet - make the first one (for example the company induction)')}</div>`;
+  }
+  window.delCourse = async function (id) { if (!confirm(T('perm.confirmDel', 'Remove?'))) return; try { await Api.post(EP + '/courses/' + id + '/delete', {}); await load(); } catch (e) { SFA.toast(e.message, false); } };
+  // ---------------------------------------------------------------- course editor
+  window.cmTab = function (t) { document.querySelectorAll('#cmTabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.t === t)); g('tabD').classList.toggle('d-none', t !== 'd'); g('tabL').classList.toggle('d-none', t !== 'l'); g('tabQ').classList.toggle('d-none', t !== 'q'); };
+  window.editCourse = async function (id) {
+    CUR = null; ['c_title', 'c_desc', 'c_due'].forEach(i => g(i).value = ''); g('c_cat').value = 'TRAINING'; g('c_pass').value = 70; g('c_att').value = 3; g('c_time').value = 0; g('c_shuf').checked = g('c_cert').checked = g('c_on').checked = true;
+    g('cntL').textContent = g('cntQ').textContent = ''; g('llist').innerHTML = g('qlist').innerHTML = ''; g('addHint').classList.toggle('d-none', !!id); cmTab('d'); g('cmTitle').textContent = id ? '' : T('lms.newCourse', 'New course');
+    if (id) { try { CUR = await Api.get(EP + '/courses/' + id); } catch (e) { SFA.toast(e.message, false); return; } fillCourse(); }
+    CM.show();
+  };
+  function fillCourse() {
+    g('cmTitle').textContent = CUR.title; g('c_title').value = CUR.title; g('c_desc').value = CUR.description || ''; g('c_cat').value = CUR.category; g('c_pass').value = CUR.passPercent; g('c_att').value = CUR.maxAttempts; g('c_time').value = CUR.timeLimitMin; g('c_due').value = CUR.dueDays || '';
+    g('c_shuf').checked = !!CUR.shuffle; g('c_cert').checked = !!CUR.certificate; g('c_on').checked = !!CUR.active; drawLessons(); drawQuestions();
+  }
+  async function reload() { CUR = await Api.get(EP + '/courses/' + CUR.id); fillCourse(); await load(); }
+  window.saveCourse = async function () {
+    const b = { id: CUR ? CUR.id : null, title: g('c_title').value, description: g('c_desc').value, category: g('c_cat').value, passPercent: g('c_pass').value, maxAttempts: g('c_att').value, timeLimitMin: g('c_time').value, dueDays: g('c_due').value, shuffle: g('c_shuf').checked, certificate: g('c_cert').checked, active: g('c_on').checked };
+    try { const r = await Api.post(EP + '/courses', b); SFA.toast(T('inv.saved', 'Saved'), true); CUR = await Api.get(EP + '/courses/' + r.id); fillCourse(); g('addHint').classList.add('d-none'); await load(); } catch (e) { SFA.toast(e.message, false); }
+  };
+  // ---------------------------------------------------------------- lessons
+  const KICON = { TEXT: 'file-text', VIDEO: 'play-btn', FILE: 'file-earmark', LINK: 'box-arrow-up-right' };
+  function drawLessons() {
+    g('cntL').textContent = CUR.lessons.length;
+    g('llist').innerHTML = CUR.lessons.length ? CUR.lessons.map((l, i) => `<div class="row-item"><i class="bi bi-${KICON[l.kind]}"></i><div class="t"><b>${esc(l.title)}</b><small class="text-muted d-block">${T('lms.k.' + l.kind, l.kind)}${l.fileName ? ' · ' + esc(l.fileName) : ''}${l.minSeconds ? ' · ' + l.minSeconds + 's' : ''}</small></div>
+      <button class="btn btn-sm btn-light py-0" ${i === 0 ? 'disabled' : ''} onclick="mv('lessons',${i},-1)"><i class="bi bi-arrow-up"></i></button><button class="btn btn-sm btn-light py-0" ${i === CUR.lessons.length - 1 ? 'disabled' : ''} onclick="mv('lessons',${i},1)"><i class="bi bi-arrow-down"></i></button>
+      <button class="btn btn-sm btn-outline-primary py-0" onclick="editLesson(${l.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-sm btn-outline-danger py-0" onclick="delLesson(${l.id})"><i class="bi bi-trash"></i></button></div>`).join('') : `<div class="p-3 text-muted">${T('lms.noLessons', 'No lessons')}</div>`;
+  }
+  window.mv = async function (what, i, d) { const arr = (what === 'lessons' ? CUR.lessons : CUR.questions).map(x => x.id); const j = i + d; [arr[i], arr[j]] = [arr[j], arr[i]]; try { await Api.post(EP + '/courses/' + CUR.id + '/order/' + what, { ids: arr }, { noLoader: true }); await reload(); } catch (e) { SFA.toast(e.message, false); } };
+  window.kindCh = function () { const k = g('l_kind').value; g('rowText').classList.toggle('d-none', k !== 'TEXT'); g('rowUrl').classList.toggle('d-none', !['VIDEO', 'LINK'].includes(k)); g('rowFile').classList.toggle('d-none', k !== 'FILE'); };
+  window.lf = (c, v) => { document.execCommand(c, false, v || null); g('l_text').focus(); };
+  window.editLesson = function (id) {
+    if (!CUR) { SFA.toast(T('lms.saveFirst', 'Save the course details first'), false); return; }
+    EDL = id ? CUR.lessons.find(l => l.id === id) : null; g('l_kind').value = EDL ? EDL.kind : 'TEXT'; g('l_title').value = EDL ? EDL.title : ''; g('l_text').innerHTML = EDL ? (EDL.contentHtml || '') : ''; g('l_url').value = EDL ? (EDL.url || '') : ''; g('l_min').value = EDL ? EDL.minSeconds : 0; g('l_file').value = '';
+    g('l_fileNow').textContent = EDL && EDL.fileName ? T('lms.currentFile', 'Current file') + ': ' + EDL.fileName : ''; kindCh(); LMD.show();
+  };
+  window.saveLesson = async function () {
+    const kind = g('l_kind').value, f = g('l_file').files[0]; if (kind === 'FILE' && !f && !(EDL && EDL.fileName)) { SFA.toast(T('lms.chooseFile', 'Choose the file'), false); return; }
+    try { const r = await Api.post(EP + '/courses/' + CUR.id + '/lessons', { id: EDL ? EDL.id : null, title: g('l_title').value, kind, contentHtml: g('l_text').innerHTML, url: g('l_url').value, minSeconds: g('l_min').value });
+      if (kind === 'FILE' && f) { const fd = new FormData(); fd.append('file', f); await Api.post(EP + '/courses/' + CUR.id + '/lessons/' + r.id + '/file', fd); }
+      SFA.toast(T('inv.saved', 'Saved'), true); LMD.hide(); await reload(); } catch (e) { SFA.toast(e.message, false); }
+  };
+  window.delLesson = async function (id) { if (!confirm(T('perm.confirmDel', 'Remove?'))) return; try { await Api.post(EP + '/courses/' + CUR.id + '/lessons/' + id + '/delete', {}); await reload(); } catch (e) { SFA.toast(e.message, false); } };
+  // ---------------------------------------------------------------- questions
+  function drawQuestions() {
+    g('cntQ').textContent = CUR.questions.length; const total = CUR.questions.reduce((a, q) => a + q.marks, 0); g('qInfo').textContent = CUR.questions.length + ' ' + T('lms.questions', 'questions') + ' · ' + total + ' ' + T('lms.marks', 'marks') + ' · ' + T('lms.passMark', 'Pass mark') + ' ' + CUR.passPercent + '%';
+    g('qlist').innerHTML = CUR.questions.length ? CUR.questions.map((q, i) => `<div class="row-item"><div class="t"><b>${i + 1}. ${esc(q.text)}</b><small class="text-muted d-block">${T('lms.q.' + q.type, q.type)} · ${q.marks} ${T('lms.marks', 'marks')} · ${q.options.map(o => (o.correct ? '✔ ' : '') + esc(o.text)).join(' | ')}</small></div>
+      <button class="btn btn-sm btn-light py-0" ${i === 0 ? 'disabled' : ''} onclick="mv('questions',${i},-1)"><i class="bi bi-arrow-up"></i></button><button class="btn btn-sm btn-light py-0" ${i === CUR.questions.length - 1 ? 'disabled' : ''} onclick="mv('questions',${i},1)"><i class="bi bi-arrow-down"></i></button>
+      <button class="btn btn-sm btn-outline-primary py-0" onclick="editQuestion(${q.id})"><i class="bi bi-pencil"></i></button><button class="btn btn-sm btn-outline-danger py-0" onclick="delQuestion(${q.id})"><i class="bi bi-trash"></i></button></div>`).join('') : `<div class="p-3 text-muted">${T('lms.noQuestions', 'No questions yet')}</div>`;
+  }
+  const optRow = (o) => `<div class="optrow"><input type="${g('q_type').value === 'MULTI' ? 'checkbox' : 'radio'}" name="qc" class="qc" ${o && o.correct ? 'checked' : ''} title="${T('lms.rightOne', 'Right answer')}"><input class="form-control form-control-sm qo" maxlength="500" value="${esc(o ? o.text : '')}" placeholder="${T('lms.ph.opt', 'Option text, e.g. Head Quarter')}"><button class="btn btn-sm btn-outline-danger" onclick="this.parentElement.remove()"><i class="bi bi-x"></i></button></div>`;
+  window.addOpt = () => g('q_opts').insertAdjacentHTML('beforeend', optRow(null));
+  window.qTypeCh = function () { const rows = [...document.querySelectorAll('#q_opts .optrow')].map(r => ({ text: r.querySelector('.qo').value, correct: r.querySelector('.qc').checked })); g('q_opts').innerHTML = rows.map(optRow).join(''); };
+  window.editQuestion = function (id) {
+    if (!CUR) { SFA.toast(T('lms.saveFirst', 'Save the course details first'), false); return; }
+    EDQ = id ? CUR.questions.find(q => q.id === id) : null; g('q_text').value = EDQ ? EDQ.text : ''; g('q_type').value = EDQ ? EDQ.type : 'SINGLE'; g('q_marks').value = EDQ ? EDQ.marks : 1; g('q_exp').value = EDQ ? (EDQ.explanation || '') : '';
+    const opts = EDQ ? EDQ.options : [{ text: '', correct: false }, { text: '', correct: false }, { text: '', correct: false }]; g('q_opts').innerHTML = opts.map(optRow).join(''); QM.show();
+  };
+  window.saveQuestion = async function () {
+    const options = [...document.querySelectorAll('#q_opts .optrow')].map(r => ({ text: r.querySelector('.qo').value, correct: r.querySelector('.qc').checked }));
+    try { await Api.post(EP + '/courses/' + CUR.id + '/questions', { id: EDQ ? EDQ.id : null, text: g('q_text').value, type: g('q_type').value, marks: g('q_marks').value, explanation: g('q_exp').value, options }); SFA.toast(T('inv.saved', 'Saved'), true); QM.hide(); await reload(); } catch (e) { SFA.toast(e.message, false); }
+  };
+  window.delQuestion = async function (id) { if (!confirm(T('perm.confirmDel', 'Remove?'))) return; try { await Api.post(EP + '/courses/' + CUR.id + '/questions/' + id + '/delete', {}); await reload(); } catch (e) { SFA.toast(e.message, false); } };
+
+</script>
+</body>
+</html>

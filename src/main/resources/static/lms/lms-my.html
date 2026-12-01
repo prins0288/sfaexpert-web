@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>/* reverse-proxy sub-path support: make relative css/js resolve under the deploy prefix (e.g. /sfaexpert), "" locally */
+  (function(){try{var p=location.pathname,m=p.match(/^(.*?)\/u\/\d+(\/|$)/),c=m?m[1]:p.replace(/\/[^\/]*$/,'');document.write('<base href="'+(c||'')+'/">');}catch(e){}})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarSFA &middot; My Learning</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet" />
+  <link href="css/app.css" rel="stylesheet" />
+  <link href="css/app-ui.css" rel="stylesheet" />
+  <script>
+    /* Apply the saved theme (mode / layout / density / colours) BEFORE first
+       paint so there is no flash. theme.js re-applies from the server after. */
+    (function () {
+      try {
+        var d = document.documentElement, s = localStorage;
+        // theme is PER TENANT and several tenants can be signed in at once
+        // (/u/0, /u/1...), so these caches are scoped to the account slot —
+        // a shared key would paint the last-customised tenant's colours here.
+        var m = location.pathname.match(/\/u\/(\d+)(\/|$)/), q = '_u' + (m ? m[1] : '0');
+        d.setAttribute('data-theme', s.getItem('sfa_mode' + q) || 'light');
+        d.setAttribute('data-nav', s.getItem('sfa_nav' + q) || 'vertical');
+        d.setAttribute('data-density', s.getItem('sfa_density' + q) || 'comfortable');
+        var f = s.getItem('sfa_font' + q); if (f) d.style.setProperty('--sfa-font-scale', f);
+        var c = s.getItem('sfa_theme' + q);
+        if (c) { c = JSON.parse(c); var t = (c.resolved && c.resolved[c.mode]) || {};
+          for (var k in t) d.style.setProperty('--sfa-' + k, t[k]); }
+      } catch (e) {}
+    })();
+  </script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7.5rem; flex: 1 1 7.5rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  .ex-wrap { max-height: calc(100vh - 330px); min-height: 280px; overflow: auto; border: 1px solid var(--bs-border-color); border-radius: .4rem; }
+  table.ex { border-collapse: separate; border-spacing: 0; font-size: .78rem; width: max-content; min-width: 100%; }
+  table.ex th, table.ex td { border-right: 1px solid var(--bs-border-color); border-bottom: 1px solid var(--bs-border-color); padding: .25rem .4rem; vertical-align: middle; }
+  table.ex thead th { background: #0a5a78; color: #fff; position: sticky; top: 0; z-index: 3; text-align: center; white-space: nowrap; }
+  table.ex td.n { text-align: right; font-variant-numeric: tabular-nums; } table.ex td.route { min-width: 260px; } table.ex input { width: 5.4rem; text-align: right; } table.ex input.rm { width: 9rem; text-align: left; } table.ex input.bl { width: 3.6rem; }
+  table.ex tr.lv-U td { background: #d6e9ff; } table.ex tr.lv-M td { background: #ffe2a8; } table.ex tr.lv-A td { background: #e6d0ff; } table.ex tr.k-abs td { background: #ffd0d0; color: #842029; font-weight: 600; } table.ex tr.k-lv td { background: #d3f2dd; color: #0f5132; } table.ex tr.off td { color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); }
+  table.ex tfoot td { position: sticky; bottom: 0; background: #e7f0f4; font-weight: 700; z-index: 3; }
+  .lg { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; margin-right: .8rem; } .lg i { width: 1rem; height: 1rem; display: inline-block; border: 1px solid #0003; border-radius: .2rem; }
+  .flow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .78rem; } .flow span { padding: .15rem .6rem; border-radius: 1rem; background: var(--bs-tertiary-bg); } .flow span.on { background: #198754; color: #fff; } .flow span.cur { background: #fd7e14; color: #fff; }
+  tr.rp-click { cursor: pointer; }
+</style>
+<script>
+  // opened inside the popup of the Expense Dashboard (?embed=1): only the page content, no menu / header / footer
+  if (/[?&]embed=1/.test(location.search)) { var st = document.createElement('style'); st.textContent = '.sfa-sidebar,.sfa-backdrop,.sfa-main>:not(.sfa-content){display:none!important}.sfa-main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}.sfa-content{padding:.6rem!important}body{background:var(--bs-body-bg)}'; document.head.appendChild(st); }
+</script>
+<style>
+  .lc { border: 1px solid var(--bs-border-color); border-radius: .6rem; padding: .9rem 1rem; background: var(--bs-body-bg); height: 100%; display: flex; flex-direction: column; gap: .4rem; }
+  .lc.ind { border-left: 4px solid #0d6efd; } .lc h6 { margin: 0; } .lc .meta { font-size: .78rem; color: var(--bs-secondary-color); }
+  .lesson-row { display: flex; align-items: center; gap: .6rem; padding: .55rem .7rem; border-bottom: 1px solid var(--bs-border-color); cursor: pointer; } .lesson-row:hover { background: var(--bs-tertiary-bg); } .lesson-row .tick { font-size: 1.2rem; }
+  .q { border: 1px solid var(--bs-border-color); border-radius: .5rem; padding: .8rem 1rem; margin-bottom: .7rem; } .q .opt { display: flex; gap: .5rem; padding: .25rem 0; cursor: pointer; }
+  .q.right { border-color: #198754; background: #19875410; } .q.wrong { border-color: #dc3545; background: #dc354510; }
+  .opt.ok { color: #0f5132; font-weight: 600; } .opt.chosen-bad { color: #842029; text-decoration: line-through; }
+  .lframe { width: 100%; border: 0; min-height: 60vh; background: #fff; } .vid { position: relative; padding-top: 56.25%; } .vid iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  #timer { position: sticky; top: 0; z-index: 5; }
+</style>
+</head>
+<body>
+<div id="app" data-page="lms_my" data-title="My Learning"></div>
+<template id="pageContent">
+
+<div id="vList">
+  <div class="rp-kpis d-flex flex-wrap gap-2 mb-2" id="kp"></div>
+  <div class="row g-2" id="cards"></div>
+</div>
+<div id="vCourse" class="d-none"></div>
+<div class="modal fade" id="lessonModal" tabindex="-1" data-bs-backdrop="static"><div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title" id="lessonTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="lessonBody"></div>
+  <div class="modal-footer"><span class="small text-muted me-auto" id="lessonHint"></span><button class="btn btn-light" data-bs-dismiss="modal" data-i18n="common.close">Close</button><button class="btn btn-success" id="doneBtn" onclick="markDone()"><i class="bi bi-check2-circle"></i> <span data-i18n="lms.markDone">Mark as done</span></button></div>
+</div></div></div>
+<div class="modal fade" id="certModal" tabindex="-1"><div class="modal-dialog modal-lg"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title"><i class="bi bi-award"></i> <span data-i18n="lms.certificate">Certificate</span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="certBody"></div><div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal" data-i18n="common.close">Close</button><button class="btn btn-primary" onclick="printCert()"><i class="bi bi-printer"></i> <span data-i18n="lms.print">Print / Save as PDF</span></button></div>
+</div></div></div>
+
+</template>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/core/session.js"></script>
+<script src="js/core/endpoints.js"></script>
+<script src="js/core/http.js"></script>
+<script src="js/core/theme.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/core/i18n.js"></script>
+<script src="js/app.js"></script>
+<script src="js/core/uikit.js"></script>
+<script src="js/core/activity.js"></script>
+<script src="js/shell.js"></script>
+<script>
+
+  const T = (k, en) => (window.I18n ? I18n.t(k, en) : en);
+  const EP = '/api/lms', esc = (v) => SFA.esc(v == null ? '' : v), g = (i) => document.getElementById(i);
+  let D = null, C = null, LM = null, CERT = null, LESSON = null, TEST = null, TIMER = null, LTIMER = null, LASTLANG = window.I18n ? I18n.lang : 'en', BLOBS = [];
+  if (window.I18n) I18n.onChange(() => { if (I18n.lang !== LASTLANG) { LASTLANG = I18n.lang; if (!g('vList').classList.contains('d-none') && D) drawList(); } });
+  const ST = { NOT_STARTED: ['Not started', 'secondary'], IN_PROGRESS: ['In progress', 'primary'], PASSED: ['Passed', 'success'], FAILED: ['Failed', 'danger'] };
+  const stTag = (s, over) => `<span class="badge bg-${(ST[s] || ['', 'secondary'])[1]}">${T('lms.st.' + s, (ST[s] || [s])[0])}</span>` + (over ? ` <span class="badge bg-danger">${T('lms.overdue', 'Overdue')}</span>` : '');
+  const dt = (d) => d ? String(d).substring(0, 10) : '-';
+  const fmtSec = (s) => s == null ? '-' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  window.pageInit = async function () { LM = new bootstrap.Modal('#lessonModal'); CERT = new bootstrap.Modal('#certModal'); g('lessonModal').addEventListener('hidden.bs.modal', closeLesson); await load(); };
+  async function load() { try { D = await Api.get(EP + '/my'); drawList(); } catch (e) { SFA.toast(e.message, false); } }
+  function drawList() {
+    g('vList').classList.remove('d-none'); g('vCourse').classList.add('d-none');
+    const k = (l, v, c) => `<div class="rp-kpi ${c || ''}" style="min-width:8rem;border:1px solid var(--bs-border-color);border-left:3px solid var(--bs-primary);border-radius:.4rem;padding:.35rem .8rem"><small class="d-block text-muted text-uppercase" style="font-size:.68rem">${l}</small><b>${v}</b></div>`;
+    g('kp').innerHTML = k(T('lms.pending', 'Pending'), D.pending) + k(T('lms.completed', 'Completed'), D.completed);
+    g('cards').innerHTML = D.courses.length ? D.courses.map(c => { const pct = c.status === 'PASSED' ? 100 : (c.lessons ? Math.round(c.lessonsDone * 100 / c.lessons) : 0), over = c.overdue === true || c.overdue === 1;
+      return `<div class="col-12 col-md-6 col-xl-4"><div class="lc ${c.category === 'INDUCTION' ? 'ind' : ''}"><div class="d-flex align-items-start gap-2"><h6 class="flex-fill">${esc(c.title)}</h6>${stTag(c.status, over)}</div>
+        <div class="meta"><span class="badge text-bg-light border">${T('lms.cat.' + c.category, c.category)}</span> ${c.dueDate ? T('lms.due', 'Last date') + ': ' + dt(c.dueDate) : ''}</div><div class="small text-muted">${esc(c.description || '')}</div>
+        <div class="progress" style="height:.5rem"><div class="progress-bar ${c.status === 'PASSED' ? 'bg-success' : ''}" style="width:${pct}%"></div></div><div class="meta">${c.lessonsDone}/${c.lessons} ${T('lms.lessons', 'lessons')}${c.bestPercent != null ? ' · ' + T('lms.best', 'Best score') + ': ' + c.bestPercent + '%' : ''}</div>
+        <div class="mt-auto d-flex gap-2"><button class="btn btn-sm btn-primary" onclick="openCourse(${c.id})"><i class="bi bi-play-circle"></i> ${c.status === 'NOT_STARTED' ? T('lms.start', 'Start') : c.status === 'PASSED' ? T('lms.view', 'View') : T('lms.continue', 'Continue')}</button>${c.status === 'PASSED' && c.certificate ? `<button class="btn btn-sm btn-outline-success" onclick="showCert(${c.id})"><i class="bi bi-award"></i> ${T('lms.certificate', 'Certificate')}</button>` : ''}</div></div></div>`; }).join('')
+      : `<div class="col-12"><div class="text-center text-muted py-5"><i class="bi bi-mortarboard fs-1 d-block mb-2"></i>${T('lms.none', 'No course has been given to you yet')}</div></div>`;
+  }
+  // ---------------------------------------------------------------- a course
+  window.openCourse = async function (aid) {
+    try { C = await Api.get(EP + '/my/' + aid); } catch (e) { SFA.toast(e.message, false); return; }
+    g('vList').classList.add('d-none'); const v = g('vCourse'); v.classList.remove('d-none'); window.scrollTo(0, 0);
+    const lessons = C.lessons.map(l => `<div class="lesson-row" onclick="openLesson(${l.id})"><i class="bi bi-${l.doneAt ? 'check-circle-fill text-success' : 'circle'} tick"></i><i class="bi bi-${{ TEXT: 'file-text', VIDEO: 'play-btn', FILE: 'file-earmark-arrow-down', LINK: 'box-arrow-up-right' }[l.kind] || 'file'}"></i><div class="flex-fill"><b>${esc(l.title)}</b>${l.minSeconds ? `<small class="text-muted d-block">${T('lms.minTime', 'Stay at least')} ${l.minSeconds} ${T('lms.seconds', 'seconds')}</small>` : ''}</div><i class="bi bi-chevron-right text-muted"></i></div>`).join('') || `<div class="p-3 text-muted">${T('lms.noLessons', 'No lessons')}</div>`;
+    const tries = C.attempts.map(a => `<tr><td>${dt(a.startedAt)}</td><td>${a.submittedAt ? a.percent + '% (' + a.score + '/' + a.total + ')' : '-'}</td><td>${a.submittedAt ? (a.passed ? `<span class="text-success">${T('lms.st.PASSED', 'Passed')}</span>` : `<span class="text-danger">${T('lms.notPassed', 'Not passed')}</span>`) : T('lms.notSubmitted', 'Not submitted')}</td><td>${fmtSec(a.timeTakenSec)}</td><td>${a.submittedAt ? `<button class="btn btn-sm btn-outline-secondary py-0" onclick="showResult(${a.id})">${T('lms.view', 'View')}</button>` : ''}</td></tr>`).join('');
+    v.innerHTML = `<div class="card mb-2"><div class="card-header d-flex align-items-center gap-2"><button class="btn btn-sm btn-outline-secondary" onclick="backToList()"><i class="bi bi-arrow-left"></i></button><b>${esc(C.title)}</b> ${stTag(C.status)} <span class="badge text-bg-light border">${T('lms.cat.' + C.category, C.category)}</span>${C.dueDate ? `<small class="text-muted ms-auto">${T('lms.due', 'Last date')}: ${dt(C.dueDate)}</small>` : ''}</div>
+      <div class="card-body">${C.description ? `<p class="mb-2">${esc(C.description)}</p>` : ''}<div class="progress mb-1" style="height:.55rem"><div class="progress-bar" style="width:${C.lessons.length ? Math.round(C.lessonsDone * 100 / C.lessons.length) : 0}%"></div></div><small class="text-muted">${C.lessonsDone}/${C.lessons.length} ${T('lms.lessonsDone', 'lessons done')}</small></div></div>
+      <div class="row g-2"><div class="col-lg-7"><div class="card"><div class="card-header">${T('lms.lessons', 'Lessons')}</div><div>${lessons}</div></div></div>
+      <div class="col-lg-5"><div class="card mb-2"><div class="card-header">${T('lms.test', 'Test')}</div><div class="card-body"><div class="small mb-2">${C.questions} ${T('lms.questions', 'questions')} · ${T('lms.passMark', 'Pass mark')}: ${C.passPercent}%${C.timeLimitMin ? ' · ' + C.timeLimitMin + ' ' + T('lms.minutes', 'minutes') : ''}${C.attemptsLeft != null ? ' · ' + T('lms.attemptsLeft', 'Attempts left') + ': ' + C.attemptsLeft : ''}</div>
+        ${C.passed ? `<div class="alert alert-success py-2">${T('lms.youPassed', 'You have passed this course')} (${C.bestPercent}%)</div>${C.certificate ? `<button class="btn btn-success" onclick="showCert(${C.id})"><i class="bi bi-award"></i> ${T('lms.certificate', 'Certificate')}</button>` : ''}` : C.canTest ? `<button class="btn btn-primary" onclick="startTest()"><i class="bi bi-pencil-square"></i> ${T('lms.takeTest', 'Take the test')}</button>` : `<div class="alert alert-secondary py-2 mb-0">${esc(blockText(C.testBlockedReason))}</div>`}</div></div>
+        ${C.attempts.length ? `<div class="card"><div class="card-header">${T('lms.attempts', 'My attempts')}</div><div class="table-responsive"><table class="table table-sm mb-0"><thead><tr><th>${T('lms.date', 'Date')}</th><th>${T('lms.score', 'Score')}</th><th>${T('lms.result', 'Result')}</th><th>${T('lms.time', 'Time')}</th><th></th></tr></thead><tbody>${tries}</tbody></table></div></div>` : ''}</div></div>`;
+  };
+  const BLOCK = { 'You have passed this course': ['lms.block.passed', 'You have passed this course'], 'This course has no test': ['lms.block.notest', 'This course has no test'], 'Finish all the lessons first': ['lms.block.lessons', 'Finish all the lessons first'], 'You have used all your attempts': ['lms.block.attempts', 'You have used all your attempts'] };
+  const blockText = (r) => !r ? '' : (BLOCK[r] ? T(BLOCK[r][0], BLOCK[r][1]) : r);
+  window.backToList = async function () { await load(); };
+  // ---------------------------------------------------------------- a lesson
+  window.openLesson = async function (lid) {
+    try { LESSON = await Api.post(EP + '/my/' + C.id + '/lessons/' + lid + '/open', {}); } catch (e) { SFA.toast(e.message, false); return; }
+    g('lessonTitle').textContent = LESSON.title; const b = g('lessonBody'); b.innerHTML = '<div class="text-center py-4"><span class="spinner-border"></span></div>'; LM.show(); clearInterval(LTIMER);
+    try { await drawLesson(b); } catch (e) { b.innerHTML = `<div class="text-danger">${esc(e.message)}</div>`; }
+    let left = Math.max(0, LESSON.minSeconds - LESSON.openFor); const btn = g('doneBtn'), hint = g('lessonHint');
+    const tick = () => { if (LESSON.done) { btn.disabled = true; hint.textContent = T('lms.alreadyDone', 'Already done'); clearInterval(LTIMER); return; } btn.disabled = left > 0; hint.textContent = left > 0 ? T('lms.waitFor', 'You can mark it done in') + ' ' + left + ' ' + T('lms.seconds', 'seconds') : ''; if (left > 0) left--; };
+    tick(); LTIMER = setInterval(tick, 1000);
+  };
+  const embedUrl = (u) => { let m = u.match(/^https:\/\/(?:www\.)?youtube\.com\/watch\?v=([\w-]{6,20})/i) || u.match(/^https:\/\/youtu\.be\/([\w-]{6,20})/i); if (m) return 'https://www.youtube-nocookie.com/embed/' + m[1]; m = u.match(/^https:\/\/(?:www\.)?vimeo\.com\/(\d+)/i); if (m) return 'https://player.vimeo.com/video/' + m[1]; return null; };
+  async function drawLesson(b) {
+    if (LESSON.kind === 'TEXT') { b.innerHTML = '<iframe class="lframe" id="lf" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer"></iframe>'; const f = g('lf'); f.srcdoc = '<base target="_blank"><style>body{font-family:system-ui,sans-serif;font-size:15px;margin:14px;line-height:1.55}img{max-width:100%}</style>' + LESSON.contentHtml; f.onload = () => { try { f.style.height = Math.max(300, f.contentDocument.documentElement.scrollHeight + 20) + 'px'; } catch (e) { /* sandboxed */ } }; }
+    else if (LESSON.kind === 'VIDEO') { const e = embedUrl(LESSON.url); b.innerHTML = e ? `<div class="vid"><iframe src="${esc(e)}" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" allow="fullscreen" referrerpolicy="no-referrer" allowfullscreen></iframe></div>` : `<div class="text-center py-4"><a class="btn btn-primary" href="${esc(LESSON.url)}" target="_blank" rel="noopener noreferrer"><i class="bi bi-play-btn"></i> ${T('lms.openVideo', 'Open the video')}</a></div>`; }
+    else if (LESSON.kind === 'LINK') b.innerHTML = `<div class="text-center py-4"><p class="text-muted">${T('lms.linkHint', 'This lesson opens on another website. Read it, then come back and mark it done.')}</p><a class="btn btn-primary" href="${esc(LESSON.url)}" target="_blank" rel="noopener noreferrer"><i class="bi bi-box-arrow-up-right"></i> ${T('lms.openLink', 'Open the link')}</a></div>`;
+    else if (LESSON.kind === 'FILE') {
+      const blob = await Api.blob(EP + '/lessons/' + LESSON.id + '/file'); const url = URL.createObjectURL(blob); BLOBS.push(url);
+      if (LESSON.fileType === 'application/pdf') b.innerHTML = `<iframe class="lframe" style="min-height:75vh" src="${url}" title="${esc(LESSON.fileName)}"></iframe>`;
+      else if ((LESSON.fileType || '').startsWith('image/')) b.innerHTML = `<div class="text-center"><img src="${url}" alt="" style="max-width:100%"></div>`;
+      else b.innerHTML = `<div class="text-center py-4"><i class="bi bi-file-earmark-arrow-down fs-1"></i><div class="my-2">${esc(LESSON.fileName)}</div><button class="btn btn-primary" onclick="dlLesson()"><i class="bi bi-download"></i> ${T('lms.download', 'Download')}</button></div>`;
+    }
+  }
+  window.dlLesson = () => Api.download(EP + '/lessons/' + LESSON.id + '/file', LESSON.fileName).catch(e => SFA.toast(e.message, false));
+  function closeLesson() { clearInterval(LTIMER); BLOBS.forEach(u => URL.revokeObjectURL(u)); BLOBS = []; g('lessonBody').innerHTML = ''; if (C) openCourse(C.id); }
+  window.markDone = async function () { try { await Api.post(EP + '/my/' + C.id + '/lessons/' + LESSON.id + '/done', {}); LESSON.done = true; SFA.toast(T('lms.markedDone', 'Lesson done'), true); LM.hide(); } catch (e) { SFA.toast(e.message, false); } };
+  // ---------------------------------------------------------------- the test
+  window.startTest = async function () {
+    if (!confirm(T('lms.confirmStart', 'Start the test now? This counts as one attempt.'))) return;
+    try { TEST = await Api.post(EP + '/my/' + C.id + '/test/start', {}); } catch (e) { SFA.toast(e.message, false); return; } drawTest();
+  };
+  function drawTest() {
+    const v = g('vCourse'); window.scrollTo(0, 0);
+    v.innerHTML = `<div id="timer" class="alert alert-warning py-2 d-flex align-items-center ${TEST.secondsLeft >= 0 ? '' : 'd-none'}"><i class="bi bi-stopwatch me-2"></i><b id="tleft"></b><span class="ms-2 small">${T('lms.timeLeft', 'time left')}</span></div>
+      <div class="card"><div class="card-header"><b>${esc(C.title)}</b> - ${T('lms.test', 'Test')}</div><div class="card-body">
+      ${TEST.questions.map((q, i) => `<div class="q" data-q="${q.id}"><div class="mb-2"><b>${i + 1}. ${esc(q.text)}</b> <small class="text-muted">(${q.marks} ${T('lms.marks', 'marks')} · ${q.type === 'MULTI' ? T('lms.multi', 'choose all that are right') : T('lms.single', 'choose one')})</small></div>
+        ${q.options.map(o => `<label class="opt"><input type="${q.type === 'MULTI' ? 'checkbox' : 'radio'}" name="q${q.id}" value="${o.id}"> <span>${esc(o.text)}</span></label>`).join('')}</div>`).join('')}
+      <button class="btn btn-primary" onclick="submitTest(false)"><i class="bi bi-send-check"></i> ${T('lms.submitTest', 'Submit the test')}</button></div></div>`;
+    clearInterval(TIMER); window.onbeforeunload = () => true;
+    if (TEST.secondsLeft >= 0) { let left = TEST.secondsLeft; const show = () => { g('tleft').textContent = fmtSec(left); if (left <= 0) { clearInterval(TIMER); submitTest(true); } left--; }; show(); TIMER = setInterval(show, 1000); }
+  }
+  window.submitTest = async function (auto) {
+    if (!auto && !confirm(T('lms.confirmSubmit', 'Submit your answers? You cannot change them after this.'))) return;
+    clearInterval(TIMER); const ans = {}; document.querySelectorAll('.q').forEach(q => { ans[q.dataset.q] = [...q.querySelectorAll('input:checked')].map(i => Number(i.value)); });
+    try { const r = await Api.post(EP + '/my/' + C.id + '/test/' + TEST.attemptId + '/submit', { answers: ans }); window.onbeforeunload = null; drawResult(r); }
+    catch (e) { window.onbeforeunload = null; SFA.toast(e.message, false); openCourse(C.id); }
+  };
+  window.showResult = async function (tid) { try { drawResult(await Api.get(EP + '/my/' + C.id + '/test/' + tid + '/result')); } catch (e) { SFA.toast(e.message, false); } };
+  function drawResult(r) {
+    const v = g('vCourse'); window.scrollTo(0, 0); const fin = r.status === 'PASSED' || r.status === 'FAILED';
+    v.innerHTML = `<div class="card mb-2"><div class="card-body text-center"><div class="display-5 ${r.passed ? 'text-success' : 'text-danger'}">${r.percent}%</div><div class="fs-5">${r.passed ? T('lms.youPassed', 'You have passed this course') : T('lms.notPassedMsg', 'You did not reach the pass mark')} <small class="text-muted">(${T('lms.passMark', 'Pass mark')}: ${r.passPercent}%)</small></div>
+      <div class="text-muted small mt-1">${r.score}/${r.total} ${T('lms.marks', 'marks')} · ${T('lms.time', 'Time')}: ${fmtSec(r.timeTakenSec)}${r.attemptsLeft != null ? ' · ' + T('lms.attemptsLeft', 'Attempts left') + ': ' + r.attemptsLeft : ''}</div>
+      <div class="mt-3 d-flex gap-2 justify-content-center"><button class="btn btn-outline-secondary" onclick="openCourse(${C.id})"><i class="bi bi-arrow-left"></i> ${T('lms.backCourse', 'Back to the course')}</button>${r.status === 'PASSED' && C.certificate ? `<button class="btn btn-success" onclick="showCert(${C.id})"><i class="bi bi-award"></i> ${T('lms.certificate', 'Certificate')}</button>` : ''}${r.status === 'IN_PROGRESS' && (r.attemptsLeft == null || r.attemptsLeft > 0) ? `<button class="btn btn-primary" onclick="startTest()"><i class="bi bi-arrow-repeat"></i> ${T('lms.retake', 'Try again')}</button>` : ''}</div></div></div>
+      <div class="card"><div class="card-header">${T('lms.review', 'Your answers')} ${fin ? '' : `<small class="text-muted">(${T('lms.rightHidden', 'right answers are shown when the course is finished')})</small>`}</div><div class="card-body">
+      ${r.review.map((q, i) => `<div class="q ${q.right ? 'right' : 'wrong'}"><div class="mb-1"><b>${i + 1}. ${esc(q.text)}</b> <span class="badge bg-${q.right ? 'success' : 'danger'}">${q.right ? T('lms.right', 'Right') : T('lms.wrong', 'Wrong')}</span> <small class="text-muted">${q.got}/${q.marks}</small></div>
+        ${q.options.map(o => `<div class="opt ${o.correct ? 'ok' : (o.chosen && o.correct === false ? 'chosen-bad' : '')}"><i class="bi bi-${o.chosen ? 'check-square-fill' : 'square'}"></i> ${esc(o.text)} ${o.correct ? `<i class="bi bi-check-lg text-success"></i>` : ''}</div>`).join('')}${q.explanation ? `<div class="small text-muted mt-1"><i class="bi bi-lightbulb"></i> ${esc(q.explanation)}</div>` : ''}</div>`).join('')}</div></div>`;
+  }
+  // ---------------------------------------------------------------- certificate
+  window.showCert = async function (aid) {
+    try { const c = await Api.get(EP + '/my/' + aid + '/certificate'); CERT_DATA = c;
+      g('certBody').innerHTML = `<div id="certPaper" style="border:6px double #0a5a78;padding:2rem;text-align:center;background:#fff;color:#222"><div style="letter-spacing:.2em;color:#0a5a78;font-weight:700">${T('lms.certOf', 'CERTIFICATE OF COMPLETION')}</div><div class="my-3">${T('lms.certThat', 'This is to certify that')}</div><div style="font-size:2rem;font-weight:700">${esc(c.name)}</div><div class="text-muted">${esc(c.code)}</div><div class="my-3">${T('lms.certHas', 'has successfully completed')}</div><div style="font-size:1.5rem;font-weight:600">${esc(c.course)}</div><div class="my-3">${T('lms.score', 'Score')}: ${c.percent}% · ${dt(c.completedAt)}</div><div class="small text-muted">${esc(c.number)}</div></div>`; CERT.show(); }
+    catch (e) { SFA.toast(e.message, false); }
+  };
+  let CERT_DATA = null;
+  window.printCert = function () { const w = window.open('', '_blank'); if (!w) { SFA.toast(T('lms.popupBlocked', 'Allow pop-ups to print'), false); return; } w.document.write('<html><head><title>Certificate</title></head><body style="font-family:system-ui,sans-serif;margin:2rem">' + g('certPaper').outerHTML + '</body></html>'); w.document.close(); w.focus(); w.print(); };
+
+</script>
+</body>
+</html>
