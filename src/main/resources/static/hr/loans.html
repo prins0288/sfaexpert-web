@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>/* reverse-proxy sub-path support: make relative css/js resolve under the deploy prefix (e.g. /sfaexpert), "" locally */
+  (function(){try{var p=location.pathname,m=p.match(/^(.*?)\/u\/\d+(\/|$)/),c=m?m[1]:p.replace(/\/[^\/]*$/,'');document.write('<base href="'+(c||'')+'/">');}catch(e){}})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarSFA &middot; Loans and Advances</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet" />
+  <link href="css/app.css" rel="stylesheet" />
+  <link href="css/app-ui.css" rel="stylesheet" />
+  <script>
+    /* Apply the saved theme (mode / layout / density / colours) BEFORE first
+       paint so there is no flash. theme.js re-applies from the server after. */
+    (function () {
+      try {
+        var d = document.documentElement, s = localStorage;
+        // theme is PER TENANT and several tenants can be signed in at once
+        // (/u/0, /u/1...), so these caches are scoped to the account slot —
+        // a shared key would paint the last-customised tenant's colours here.
+        var m = location.pathname.match(/\/u\/(\d+)(\/|$)/), q = '_u' + (m ? m[1] : '0');
+        d.setAttribute('data-theme', s.getItem('sfa_mode' + q) || 'light');
+        d.setAttribute('data-nav', s.getItem('sfa_nav' + q) || 'vertical');
+        d.setAttribute('data-density', s.getItem('sfa_density' + q) || 'comfortable');
+        var f = s.getItem('sfa_font' + q); if (f) d.style.setProperty('--sfa-font-scale', f);
+        var c = s.getItem('sfa_theme' + q);
+        if (c) { c = JSON.parse(c); var t = (c.resolved && c.resolved[c.mode]) || {};
+          for (var k in t) d.style.setProperty('--sfa-' + k, t[k]); }
+      } catch (e) {}
+    })();
+  </script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7.5rem; flex: 1 1 7.5rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  .ex-wrap { max-height: calc(100vh - 330px); min-height: 280px; overflow: auto; border: 1px solid var(--bs-border-color); border-radius: .4rem; }
+  table.ex { border-collapse: separate; border-spacing: 0; font-size: .78rem; width: max-content; min-width: 100%; }
+  table.ex th, table.ex td { border-right: 1px solid var(--bs-border-color); border-bottom: 1px solid var(--bs-border-color); padding: .25rem .4rem; vertical-align: middle; }
+  table.ex thead th { background: #0a5a78; color: #fff; position: sticky; top: 0; z-index: 3; text-align: center; white-space: nowrap; }
+  table.ex td.n { text-align: right; font-variant-numeric: tabular-nums; } table.ex td.route { min-width: 260px; } table.ex input { width: 5.4rem; text-align: right; } table.ex input.rm { width: 9rem; text-align: left; } table.ex input.bl { width: 3.6rem; }
+  table.ex tr.lv-U td { background: #d6e9ff; } table.ex tr.lv-M td { background: #ffe2a8; } table.ex tr.lv-A td { background: #e6d0ff; } table.ex tr.k-abs td { background: #ffd0d0; color: #842029; font-weight: 600; } table.ex tr.k-lv td { background: #d3f2dd; color: #0f5132; } table.ex tr.off td { color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); }
+  table.ex tfoot td { position: sticky; bottom: 0; background: #e7f0f4; font-weight: 700; z-index: 3; }
+  .lg { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; margin-right: .8rem; } .lg i { width: 1rem; height: 1rem; display: inline-block; border: 1px solid #0003; border-radius: .2rem; }
+  .flow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .78rem; } .flow span { padding: .15rem .6rem; border-radius: 1rem; background: var(--bs-tertiary-bg); } .flow span.on { background: #198754; color: #fff; } .flow span.cur { background: #fd7e14; color: #fff; }
+  tr.rp-click { cursor: pointer; }
+</style>
+<script>
+  // opened inside the popup of the Expense Dashboard (?embed=1): only the page content, no menu / header / footer
+  if (/[?&]embed=1/.test(location.search)) { var st = document.createElement('style'); st.textContent = '.sfa-sidebar,.sfa-backdrop,.sfa-main>:not(.sfa-content){display:none!important}.sfa-main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}.sfa-content{padding:.6rem!important}body{background:var(--bs-body-bg)}'; document.head.appendChild(st); }
+</script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; } .rp-kpi.bad { border-left-color: #dc3545; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; } tr.rp-click { cursor: pointer; } .rv.right { color: #0f5132; } .rv.wrong { color: #842029; }
+
+  .chip{display:inline-block;padding:.05rem .5rem;border-radius:1rem;font-size:.72rem;font-weight:600} .chip.s-REQUESTED{background:#fff3cd;color:#664d03}.chip.s-APPROVED{background:#cfe2ff;color:#084298}.chip.s-CLOSED{background:#d1e7dd;color:#0f5132}.chip.s-REJECTED,.chip.s-CANCELLED{background:#e2e3e5;color:#41464b}.chip.s-SCHEDULED{background:#e7f1ff;color:#084298}.chip.s-SKIPPED{background:#fff3cd;color:#664d03}.chip.s-PAID{background:#d1e7dd;color:#0f5132}.chip.s-DONE{background:#d1e7dd;color:#0f5132}
+  .pk{position:relative}.pk .dd{position:absolute;z-index:2100;background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:.4rem;box-shadow:0 4px 14px #0003;min-width:100%;max-height:220px;overflow:auto}.pk .dd div{padding:.3rem .6rem;cursor:pointer;font-size:.82rem}.pk .dd div:hover{background:var(--bs-tertiary-bg)}
+</style>
+</head>
+<body>
+<div id="app" data-page="hrloans" data-title="Loans and Advances"></div>
+<template id="pageContent">
+
+<div class="card mb-2">
+  <div class="card-header d-flex align-items-center flex-wrap gap-2"><span><i class="bi bi-cash-coin"></i> <span data-i18n="ln.title">Loans and Salary Advances</span></span><small class="text-muted" id="rpSub"></small>
+    <div class="card-tools ms-auto d-flex gap-2 flex-wrap"><button class="btn btn-sm sfa-btn-outline" id="rpFBtn" onclick="rpFToggle()"><i class="bi bi-sliders"></i> <span data-i18n="rep.filters">Filters</span></button>
+      <button class="btn btn-sm sfa-btn-outline" data-bs-toggle="modal" data-bs-target="#activityModal"><i class="bi bi-clock-history"></i> <span data-i18n="rep.recent">Recent</span></button>
+      <button class="btn btn-sm btn-primary" onclick="newLoan()"><i class="bi bi-plus-lg"></i> <span data-i18n="ln.new">New loan / advance</span></button></div></div>
+  <div class="card-body rp-filters" id="rpFBody"><div class="row g-2 align-items-end">
+    <div class="col-6 col-md-3"><label class="form-label" data-i18n="cr.search">Name / code</label><input class="form-control form-control-sm" id="f_q" maxlength="80" placeholder="e.g. Sharma or 0001"></div>
+    <div class="col-6 col-md-2"><label class="form-label" data-i18n="ln.type">Type</label><select class="form-select form-select-sm" id="f_type"><option value="" data-i18n="common.all">All</option><option value="LOAN" data-i18n="ln.LOAN">Loan</option><option value="ADVANCE" data-i18n="ln.ADVANCE">Salary advance</option></select></div>
+    <div class="col-6 col-md-2"><label class="form-label" data-i18n="common.status">Status</label><select class="form-select form-select-sm" id="f_status"><option value="" data-i18n="common.all">All</option><option value="REQUESTED" data-i18n="ln.st.REQUESTED">Waiting for approval</option><option value="APPROVED" data-i18n="ln.st.APPROVED">Approved / running</option><option value="CLOSED" data-i18n="ln.st.CLOSED">Closed</option><option value="REJECTED" data-i18n="ln.st.REJECTED">Rejected</option><option value="CANCELLED" data-i18n="ln.st.CANCELLED">Cancelled</option></select></div>
+    <div class="col-auto ms-md-auto d-flex gap-2"><button class="btn btn-sm btn-light" onclick="rpReset()" data-i18n="rep.reset">Reset</button><button class="btn btn-sm btn-primary" onclick="rpGo()"><i class="bi bi-search"></i> <span data-i18n="rep.show">Show</span></button></div></div></div>
+</div>
+<div class="rp-kpis" id="kp"></div>
+<div class="card"><div class="card-body" id="tbl"></div></div>
+
+<div class="modal fade" id="newModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title"><i class="bi bi-cash-coin"></i> <span id="nmTitle"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body"><div class="row g-2">
+    <div class="col-md-6" id="rEmp"><label class="form-label small fw-semibold" data-i18n="ln.employee">Employee</label><div class="pk"><input class="form-control form-control-sm" id="eq" autocomplete="off" placeholder="Search by name or code, e.g. Asha"><div class="dd d-none" id="edd"></div></div><div class="mt-1" id="echosen"></div></div>
+    <div class="col-md-6"><label class="form-label small fw-semibold" data-i18n="ln.type">Type</label><select class="form-select form-select-sm" id="n_type"><option value="LOAN" data-i18n="ln.LOAN">Loan</option><option value="ADVANCE" data-i18n="ln.ADVANCE">Salary advance</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label small fw-semibold" data-i18n="ln.amount">Amount</label><input type="number" min="1" class="form-control form-control-sm" id="n_amt" placeholder="e.g. 50000"></div>
+    <div class="col-6 col-md-3"><label class="form-label small fw-semibold" data-i18n="ln.rate">Interest % a year</label><input type="number" min="0" max="100" step="0.01" class="form-control form-control-sm" id="n_rate" placeholder="0 = no interest"></div>
+    <div class="col-6 col-md-3"><label class="form-label small fw-semibold" data-i18n="ln.method">Interest method</label><select class="form-select form-select-sm" id="n_method"><option value="NONE" data-i18n="ln.m.NONE">No interest</option><option value="FLAT" data-i18n="ln.m.FLAT">Flat</option><option value="REDUCING" data-i18n="ln.m.REDUCING">Reducing balance</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label small fw-semibold" data-i18n="ln.emis">Number of EMIs</label><input type="number" min="1" max="360" class="form-control form-control-sm" id="n_months" placeholder="e.g. 12"></div>
+    <div class="col-6 col-md-4"><label class="form-label small fw-semibold" data-i18n="ln.firstMonth">First deduction from salary of</label><input type="month" class="form-control form-control-sm" id="n_first"></div>
+    <div class="col-12 col-md-8"><label class="form-label small fw-semibold" data-i18n="ln.purpose">Purpose</label><input class="form-control form-control-sm" id="n_purpose" maxlength="300" placeholder="e.g. Two-wheeler purchase"></div>
+    <div class="col-12"><div id="pv"></div></div></div></div>
+  <div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal" data-i18n="common.close">Close</button><button class="btn btn-outline-primary" onclick="doPreview()"><i class="bi bi-table"></i> <span data-i18n="ln.showSchedule">Show EMI schedule</span></button><button class="btn btn-primary" onclick="saveLoan()"><i class="bi bi-save"></i> <span data-i18n="common.save">Save</span></button></div></div></div></div>
+
+<div class="modal fade" id="detModal" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title"><i class="bi bi-cash-coin"></i> <span id="detTitle"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="detBody"></div><div class="modal-footer flex-wrap" id="detFoot"></div></div></div></div>
+
+<div class="modal fade" id="actModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title" id="actTitle"></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="actBody"></div><div class="modal-footer"><button class="btn btn-light" data-bs-dismiss="modal" data-i18n="common.close">Close</button><button class="btn btn-primary" id="actOk"></button></div></div></div></div>
+<div class="modal fade" id="activityModal" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title"><i class="bi bi-clock-history"></i> <span data-i18n="rep.recentSearches">Recent searches</span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="activityList"></div></div></div></div>
+
+</template>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/core/session.js"></script>
+<script src="js/core/endpoints.js"></script>
+<script src="js/core/http.js"></script>
+<script src="js/core/theme.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/core/i18n.js"></script>
+<script src="js/app.js"></script>
+<script src="js/core/uikit.js"></script>
+<script src="js/core/activity.js"></script>
+<script src="js/shell.js"></script>
+<script>
+
+  const T = (k, en) => (window.I18n ? I18n.t(k, en) : en);
+  const REPORT_KEY = 'hrloans', REPORT_LABEL = 'Loans and Advances', EP = '/api/hr/loans', esc = (v) => SFA.esc(v == null ? '' : v), g = (i) => document.getElementById(i);
+  let D = null, ROWS = [], EMPS = [], EMP = null, ACT = null, NM = null, DM = null, AM = null, CUR = null, LASTLANG = window.I18n ? I18n.lang : 'en', ACTFN = null;
+  if (window.I18n) I18n.onChange(() => { if (I18n.lang !== LASTLANG) { LASTLANG = I18n.lang; draw(); } });
+  const d10 = (d) => d ? String(d).substring(0, 10) : '';
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const ymL = (y) => y ? MON[(y % 100) - 1] + ' ' + Math.floor(y / 100) : '-';
+  const m2 = (v) => v == null ? '' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const chip = (s) => `<span class="chip s-${esc(s)}">${esc(T('ln.st.' + s, s))}</span>`;
+  const tstat = (r) => r.status === 'APPROVED' && !r.disbursedAt ? `<span class="chip s-REQUESTED">${T('ln.notGiven', 'Approved - money not given')}</span>` : chip(r.status);
+  window.pageInit = async function () {
+    ACT = new bootstrap.Modal('#activityModal'); NM = new bootstrap.Modal('#newModal'); DM = new bootstrap.Modal('#detModal'); AM = new bootstrap.Modal('#actModal');
+    g('activityModal').addEventListener('shown.bs.modal', () => Activity.renderInto('activityList', REPORT_KEY, applyActivity));
+    try { EMPS = await Api.get(EP + '/employees', { noLoader: true }); } catch (e) { EMPS = []; }
+    const i = g('eq'), dd = g('edd'), show = () => { const q = i.value.trim().toLowerCase(), l = EMPS.filter(x => !q || x.name.toLowerCase().includes(q)).slice(0, 40); dd.innerHTML = l.map((x, k) => `<div data-i="${k}">${esc(x.name)}</div>`).join('') || '<div class="text-muted">-</div>'; dd.classList.remove('d-none'); dd.onclick = (ev) => { const d = ev.target.closest('div[data-i]'); if (!d) return; setEmp(l[+d.dataset.i]); dd.classList.add('d-none'); i.value = ''; }; };
+    i.onfocus = show; i.oninput = show; document.addEventListener('click', (e) => { if (!e.target.closest('.pk')) dd.classList.add('d-none'); });
+    ['n_amt', 'n_rate', 'n_method', 'n_months', 'n_first'].forEach(x => g(x).addEventListener('change', () => { if (g('n_amt').value && g('n_months').value && g('n_first').value) doPreview(true); }));
+    await rpGo();
+  };
+  function setEmp(e) { EMP = e; g('echosen').innerHTML = e ? `<span class="badge text-bg-primary">${esc(e.name)} <a href="#" class="text-white text-decoration-none" onclick="setEmp(null);return false">&times;</a></span>` : ''; }
+  window.setEmp = setEmp;
+  const filterState = () => ({ q: g('f_q').value.trim(), type: g('f_type').value, status: g('f_status').value });
+  const query = () => { const f = filterState(); return { q: f.q || undefined, loanType: f.type || undefined, status: f.status || undefined }; };
+  function applyActivity(f) { g('f_q').value = f.q || ''; g('f_type').value = f.type || ''; g('f_status').value = f.status || ''; rpGo(); if (ACT) ACT.hide(); }
+  window.rpReset = function () { ['f_q', 'f_type', 'f_status'].forEach(i => g(i).value = ''); };
+  window.rpFToggle = function (close) { const b = g('rpFBody'), hide = close === true ? true : !b.classList.contains('d-none'); b.classList.toggle('d-none', hide); g('rpFBtn').classList.toggle('active', !hide); if (!hide) window.scrollTo(0, 0); };
+  window.rpGo = async function () {
+    try { D = await Api.get(EP, { query: query() }); ROWS = D.rows; g('rpSub').textContent = D.rows.length + ' ' + T('ln.recordsN', 'records'); draw(); rpFToggle(true); window.scrollTo(0, 0); Activity.record(REPORT_KEY, REPORT_LABEL, filterState(), Activity.describe() + ' → ' + D.rows.length); }
+    catch (e) { SFA.toast(e.message, false); }
+  };
+  function draw() {
+    if (!D) return; const k = D.kpi, kp = (l, v, c) => `<div class="rp-kpi ${c || ''}"><small>${l}</small><b>${v}</b></div>`;
+    g('kp').innerHTML = kp(T('ln.running', 'Running'), k.running) + kp(T('ln.waiting', 'Waiting for approval'), k.waiting, k.waiting ? 'warn' : '') + kp(T('ln.given', 'Given (running)'), '₹ ' + m2(k.given)) + kp(T('ln.balance', 'Balance to recover'), '₹ ' + m2(k.balance), 'bad') + kp(T('ln.dueNow', 'Due up to this month'), '₹ ' + m2(k.dueThisMonth));
+    const H = (f, key, en) => `<th data-field="${f}">${T(key, en)}</th>`;
+    g('tbl').innerHTML = `<table id="rT" data-screen-key="HR_LOANS" class="table table-striped table-bordered nowrap" style="width:100%"><thead><tr><th>${T('common.sno', 'S.No')}</th>${H('code', 'ed.empCode', 'Emp code')}${H('name', 'ed.name', 'Name')}${H('type', 'ln.type', 'Type')}${H('amount', 'ln.amount', 'Amount')}${H('interest', 'ln.interest', 'Interest')}${H('emis', 'ln.emisDone', 'EMIs done')}${H('emi', 'ln.emi', 'EMI')}${H('first', 'ln.firstMonth2', 'First deduction')}${H('recovered', 'ln.recovered', 'Recovered')}${H('balance', 'ln.balance', 'Balance')}${H('status', 'common.status', 'Status')}<th class="no-export">${T('ed.actions', 'Actions')}</th></tr></thead><tbody>
+      ${ROWS.map((r, i) => `<tr class="rp-click" onclick="detail(${i})"><td>${i + 1}</td><td><b>${esc(r.empCode)}</b></td><td>${esc(r.empName)}</td><td>${T('ln.' + r.loanType, r.loanType)}</td><td class="n" data-order="${r.principal}">${m2(r.principal)}</td><td>${Number(r.interestRate) ? esc(r.interestRate) + '% ' + T('ln.m.' + r.interestMethod, r.interestMethod) : '-'}</td><td class="n">${r.emisDone}/${r.tenureMonths}</td><td class="n" data-order="${r.emi}">${m2(r.emi)}</td><td data-order="${r.firstDeductYm}">${ymL(r.firstDeductYm)}</td><td class="n" data-order="${r.recovered}">${m2(r.recovered)}</td><td class="n" data-order="${r.balance}">${m2(r.balance)}</td><td>${tstat(r)}</td><td class="no-export"><button class="btn btn-sm btn-outline-secondary py-0" onclick="event.stopPropagation();detail(${i})"><i class="bi bi-eye"></i></button></td></tr>`).join('')}</tbody></table>`;
+    sfaDataTable('#rT', { order: [[2, 'asc']] });
+  }
+  // ---------------------------------------------------------------- new loan
+  window.newLoan = function () { setEmp(null); g('nmTitle').textContent = T('ln.new', 'New loan / advance'); ['n_amt', 'n_rate', 'n_months', 'n_purpose'].forEach(i => g(i).value = ''); g('n_type').value = 'LOAN'; g('n_method').value = 'NONE'; const d = new Date(); d.setMonth(d.getMonth() + 1); g('n_first').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); g('pv').innerHTML = ''; NM.show(); };
+  const terms = (pre) => ({ principal: g(pre + 'amt').value, interestRate: g(pre + 'rate').value || 0, interestMethod: g(pre + 'method').value, tenureMonths: g(pre + 'months').value, firstDeductYm: g(pre + 'first').value });
+  const scheduleHtml = (r) => `<div class="d-flex flex-wrap gap-3 mb-2"><span>${T('ln.emi', 'EMI')}: <b>₹ ${m2(r.emi)}</b></span><span>${T('ln.totalInterest', 'Total interest')}: <b>₹ ${m2(r.totalInterest)}</b></span><span>${T('ln.totalPayable', 'Total payable')}: <b>₹ ${m2(r.totalPayable)}</b></span></div><div class="overflow-auto" style="max-height:240px"><table class="table table-sm table-striped"><thead><tr><th>#</th><th>${T('ln.month', 'Salary of')}</th><th class="text-end">${T('ln.opening', 'Opening')}</th><th class="text-end">${T('ln.principalPart', 'Principal')}</th><th class="text-end">${T('ln.interest', 'Interest')}</th><th class="text-end">${T('ln.emi', 'EMI')}</th></tr></thead><tbody>${r.rows.map(x => `<tr><td>${x.seq}</td><td>${ymL(x.ym)}</td><td class="text-end">${m2(x.opening)}</td><td class="text-end">${m2(x.principal)}</td><td class="text-end">${m2(x.interest)}</td><td class="text-end">${m2(x.emi)}</td></tr>`).join('')}</tbody></table></div>`;
+  window.doPreview = async function (quiet) { try { const r = await Api.post(EP + '/preview', terms('n_'), { noLoader: true }); g('pv').innerHTML = scheduleHtml(r); } catch (e) { if (!quiet) SFA.toast(e.message, false); } };
+  window.saveLoan = async function () {
+    if (!EMP) { SFA.toast(T('ln.pickEmp', 'Choose the employee'), false); return; }
+    try { await Api.post(EP, Object.assign(terms('n_'), { empId: EMP.id, loanType: g('n_type').value, purpose: g('n_purpose').value.trim() || null })); NM.hide(); SFA.toast(T('common.saved', 'Saved') + ' - ' + T('ln.waitApproval', 'it now waits for approval')); await rpGo(); } catch (e) { SFA.toast(e.message, false); }
+  };
+  // ---------------------------------------------------------------- one loan
+  function ask(title, fields, okText, fn) {
+    g('actTitle').textContent = title; g('actBody').innerHTML = fields.map(f => `<div class="mb-2"><label class="form-label small fw-semibold">${f.label}</label>${f.type === 'select' ? `<select class="form-select form-select-sm" id="a_${f.id}">${f.opts.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select>` : `<input type="${f.type || 'text'}" class="form-control form-control-sm" id="a_${f.id}" value="${esc(f.value || '')}" placeholder="${esc(f.ph || '')}" ${f.max ? 'max="' + f.max + '"' : ''}>`}</div>`).join('');
+    g('actOk').textContent = okText; g('actOk').onclick = async () => { const v = {}; fields.forEach(f => v[f.id] = g('a_' + f.id).value); try { await fn(v); AM.hide(); } catch (e) { SFA.toast(e.message, false); } }; AM.show();
+  }
+  window.detail = async function (i) { await open_(ROWS[i].id); };
+  async function open_(id) {
+    g('detBody').innerHTML = '<div class="text-center py-4"><span class="spinner-border"></span></div>'; g('detFoot').innerHTML = ''; DM.show();
+    try { const d = await Api.get(EP + '/' + id, { noLoader: true }); CUR = d; g('detTitle').textContent = d.empName + ' (' + d.empCode + ') - ' + T('ln.' + d.loanType, d.loanType) + ' ₹ ' + m2(d.principal);
+      const req = d.status === 'REQUESTED', running = d.status === 'APPROVED', given = !!d.disbursedAt;
+      const info = `<div class="d-flex flex-wrap gap-3 mb-3">${tstat(d)}<span>${T('ln.interest', 'Interest')}: <b>${Number(d.interestRate) ? d.interestRate + '% ' + T('ln.m.' + d.interestMethod, d.interestMethod) : T('ln.m.NONE', 'No interest')}</b></span><span>${T('ln.emi', 'EMI')}: <b>₹ ${m2(d.emi)}</b> x ${d.tenureMonths}</span><span>${T('ln.totalPayable', 'Total payable')}: <b>₹ ${m2(d.totalPayable)}</b></span><span>${T('ln.recovered', 'Recovered')}: <b>₹ ${m2(d.recovered)}</b></span><span>${T('ln.balance', 'Balance')}: <b>₹ ${m2(d.balance)}</b></span><span>${T('ln.given2', 'Money given')}: <b>${esc(d10(d.disbursedAt)) || '-'}</b></span></div>${d.purpose ? `<div class="mb-2"><span class="text-muted">${T('ln.purpose', 'Purpose')}:</span> ${esc(d.purpose)}</div>` : ''}${d.rejectReason ? `<div class="alert alert-secondary py-1">${esc(d.rejectReason)}</div>` : ''}`;
+      const termsForm = req && d.canApprove ? `<div class="border rounded p-2 mb-3 bg-body-tertiary"><div class="fw-semibold small mb-1">${T('ln.setTerms', 'Terms to approve (change if needed)')}</div><div class="row g-2"><div class="col-6 col-md-2"><label class="small text-muted">${T('ln.amount', 'Amount')}</label><input type="number" class="form-control form-control-sm" id="t_amt" value="${d.principal}"></div><div class="col-6 col-md-2"><label class="small text-muted">${T('ln.rate', 'Interest % a year')}</label><input type="number" step="0.01" class="form-control form-control-sm" id="t_rate" value="${d.interestRate}" placeholder="%"></div><div class="col-6 col-md-3"><label class="small text-muted">${T('ln.method', 'Interest method')}</label><select class="form-select form-select-sm" id="t_method"><option value="NONE">${T('ln.m.NONE', 'No interest')}</option><option value="FLAT">${T('ln.m.FLAT', 'Flat')}</option><option value="REDUCING">${T('ln.m.REDUCING', 'Reducing balance')}</option></select></div><div class="col-6 col-md-2"><label class="small text-muted">${T('ln.emis', 'Number of EMIs')}</label><input type="number" class="form-control form-control-sm" id="t_months" value="${d.tenureMonths}"></div><div class="col-6 col-md-3"><label class="small text-muted">${T('ln.firstMonth2', 'First deduction')}</label><input type="month" class="form-control form-control-sm" id="t_first" value="${String(d.firstDeductYm).substring(0, 4) + '-' + String(d.firstDeductYm).substring(4)}"></div></div><div id="tpv" class="mt-2"></div></div>` : '';
+      const sch = `<h6>${T('ln.schedule', 'EMI schedule')}</h6><div class="overflow-auto"><table class="table table-sm table-striped"><thead><tr><th>#</th><th>${T('ln.month', 'Salary of')}</th><th class="text-end">${T('ln.principalPart', 'Principal')}</th><th class="text-end">${T('ln.interest', 'Interest')}</th><th class="text-end">${T('ln.emi', 'EMI')}</th><th>${T('common.status', 'Status')}</th><th></th></tr></thead><tbody>${d.schedule.length ? d.schedule.map(x => `<tr><td>${x.seq}</td><td>${ymL(x.ym)}</td><td class="text-end">${m2(x.principal)}</td><td class="text-end">${m2(x.interest)}</td><td class="text-end">${m2(x.emi)}</td><td>${x.inSlip ? `<span class="chip s-DONE">${T('ln.inSalary', 'Deducted in salary')}${x.slipApproved ? '' : ' (' + T('ln.draft', 'draft') + ')'}</span>` : `<span class="chip s-${esc(x.status)}">${T('ln.is.' + x.status, x.status)}</span>`}${x.note ? ` <small class="text-muted">${esc(x.note)}</small>` : ''}</td><td>${running && d.canManage && x.status === 'SCHEDULED' && !x.inSlip ? `<button class="btn btn-sm btn-outline-warning py-0" onclick="skipEmi(${x.id}, ${x.seq})">${T('ln.skip', 'Skip')}</button>` : ''}</td></tr>`).join('') : `<tr><td colspan="7" class="text-muted">${T('ln.noSchedule', 'The schedule is made when the loan is approved')}</td></tr>`}</tbody></table></div>`;
+      const led = `<h6 class="mt-3">${T('ln.ledger', 'Ledger')}</h6><div class="overflow-auto"><table class="table table-sm"><thead><tr><th>${T('lms.date', 'Date')}</th><th>${T('ln.entry', 'Entry')}</th><th class="text-end">${T('ln.amount', 'Amount')}</th><th>${T('ln.note', 'Note')}</th><th>${T('ln.by', 'By')}</th></tr></thead><tbody>${d.ledger.map(t => `<tr><td>${esc(d10(t.date))}</td><td>${T('ln.t.' + t.type, t.type)}</td><td class="text-end">${m2(t.amount)}</td><td>${esc(t.note)}</td><td>${esc(t.byName)}</td></tr>`).join('') || '<tr><td colspan="5" class="text-muted">-</td></tr>'}</tbody></table></div>`;
+      g('detBody').innerHTML = info + termsForm + sch + led;
+      if (req && d.canApprove) { g('t_method').value = d.interestMethod; ['t_amt', 't_rate', 't_method', 't_months', 't_first'].forEach(x => g(x).addEventListener('change', async () => { try { g('tpv').innerHTML = scheduleHtml(await Api.post(EP + '/preview', terms('t_'), { noLoader: true })); } catch (e) { g('tpv').innerHTML = `<span class="text-danger small">${esc(e.message)}</span>`; } })); }
+      const b = [];
+      if (req && d.canApprove) { b.push(`<button class="btn btn-success" onclick="approveLoan()"><i class="bi bi-check2-circle"></i> ${T('ln.approve', 'Approve')}</button>`, `<button class="btn btn-outline-danger" onclick="rejectLoan()">${T('ln.reject', 'Reject')}</button>`); }
+      if (running && d.canManage && !given) b.push(`<button class="btn btn-primary" onclick="giveLoan()"><i class="bi bi-cash-stack"></i> ${T('ln.markGiven', 'Mark money as given')}</button>`);
+      if (running && d.canManage && given) b.push(`<button class="btn btn-outline-primary" onclick="partLoan()">${T('ln.part', 'Part payment')}</button>`, `<button class="btn btn-outline-success" onclick="foreclose()">${T('ln.foreclose', 'Foreclose')}</button>`);
+      if ((req || (running && !given)) && d.canManage) b.push(`<button class="btn btn-outline-secondary" onclick="cancelLoan()">${T('ln.cancel', 'Cancel loan')}</button>`);
+      g('detFoot').innerHTML = b.join('') + `<button class="btn btn-light ms-auto" data-bs-dismiss="modal">${T('common.close', 'Close')}</button>`;
+    } catch (e) { g('detBody').innerHTML = `<div class="text-danger">${esc(e.message)}</div>`; }
+  }
+  const after = async () => { await open_(CUR.id); await rpGo(); rpFToggle(false); window.scrollTo(0, 0); };
+  window.approveLoan = async function () { try { await Api.post(EP + '/' + CUR.id + '/approve', terms('t_')); SFA.toast(T('ln.approved', 'Approved - the EMI schedule is made')); await after(); } catch (e) { SFA.toast(e.message, false); } };
+  window.rejectLoan = () => ask(T('ln.reject', 'Reject'), [{ id: 'reason', label: T('ln.reason', 'Reason'), ph: 'e.g. Limit exceeded' }], T('ln.reject', 'Reject'), async (v) => { await Api.post(EP + '/' + CUR.id + '/reject', { reason: v.reason }); await after(); });
+  window.cancelLoan = () => ask(T('ln.cancel', 'Cancel loan'), [{ id: 'reason', label: T('ln.reason', 'Reason'), ph: 'e.g. Employee does not need it' }], T('ln.cancel', 'Cancel loan'), async (v) => { await Api.post(EP + '/' + CUR.id + '/cancel', { reason: v.reason }); await after(); });
+  window.giveLoan = () => ask(T('ln.markGiven', 'Mark money as given'), [{ id: 'date', type: 'date', label: T('lms.date', 'Date'), value: new Date().toISOString().substring(0, 10), max: new Date().toISOString().substring(0, 10) }, { id: 'mode', type: 'select', label: T('ln.mode', 'Paid by'), opts: [['BANK', 'Bank transfer'], ['CASH', 'Cash'], ['CHEQUE', 'Cheque'], ['UPI', 'UPI']] }, { id: 'ref', label: T('ln.ref', 'Reference / UTR'), ph: 'e.g. UTR 4021345' }], T('common.save', 'Save'), async (v) => { await Api.post(EP + '/' + CUR.id + '/disburse', { date: v.date, mode: v.mode, ref: v.ref }); await after(); });
+  window.skipEmi = (instId, seq) => ask(T('ln.skip', 'Skip') + ' EMI ' + seq, [{ id: 'reason', label: T('ln.reason', 'Reason'), ph: 'e.g. Festival month' }], T('ln.skip', 'Skip'), async (v) => { await Api.post(EP + '/' + CUR.id + '/skip/' + instId, { reason: v.reason }); await after(); });
+  window.partLoan = () => ask(T('ln.part', 'Part payment'), [{ id: 'amount', type: 'number', label: T('ln.received', 'Amount received from the employee'), ph: 'e.g. 5000' }, { id: 'note', label: T('ln.note', 'Note'), ph: 'e.g. Cash received' }], T('common.save', 'Save'), async (v) => { await Api.post(EP + '/' + CUR.id + '/part-payment', { amount: v.amount, note: v.note }); await after(); });
+  window.foreclose = () => ask(T('ln.foreclose', 'Foreclose'), [{ id: 'amount', type: 'number', label: T('ln.received', 'Amount received from the employee') + ' (' + T('ln.balance', 'Balance') + ' ₹ ' + m2(CUR.balance) + ')', value: CUR.balance }, { id: 'note', label: T('ln.note', 'Note'), ph: 'e.g. Paid in full' }], T('ln.foreclose', 'Foreclose'), async (v) => { await Api.post(EP + '/' + CUR.id + '/foreclose', { amount: v.amount, note: v.note }); await after(); });
+
+</script>
+</body>
+</html>

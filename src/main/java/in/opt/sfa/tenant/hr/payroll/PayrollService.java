@@ -28,9 +28,11 @@ public class PayrollService {
     private final HrSettingService settings;
     private final HolidayService holidays;
     private final HoldService holds;
+    private final PayrollExtras extras;
+    private final LoanService loans;
 
-    public PayrollService(JdbcTemplate jdbc, AuditLogService audit, HrAccessService access, HrSettingService settings, HolidayService holidays, HoldService holds) {
-        this.jdbc = jdbc; this.audit = audit; this.access = access; this.settings = settings; this.holidays = holidays; this.holds = holds;
+    public PayrollService(JdbcTemplate jdbc, AuditLogService audit, HrAccessService access, HrSettingService settings, HolidayService holidays, HoldService holds, PayrollExtras extras, LoanService loans) {
+        this.jdbc = jdbc; this.audit = audit; this.access = access; this.settings = settings; this.holidays = holidays; this.holds = holds; this.extras = extras; this.loans = loans;
     }
 
     private static String me() { return UserContext.get() == null ? null : UserContext.get().empId(); }
@@ -145,6 +147,7 @@ public class PayrollService {
                 runId, me(), empId, salaryId, ym.lengthOfMonth(), lop, o.paidDays(), o.grossEarnings(), o.totalDeductions(), o.net(), o.employerCost(), o.pfWage(), o.esiWage(), hold == null ? "GENERATED" : "HELD", hold);
         long slipId = jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
         for (SalaryCalc.Line l : o.lines()) jdbc.update("INSERT INTO hr_payslip_line (payslip_id, head_code, head_name, line_type, amount, sort_order) VALUES (?,?,?,?,?,?)", slipId, l.code(), l.name(), l.type(), l.amount(), l.sort());
+        extras.apply(slipId, empId, ym, o.net());   // bonus / other additions, expense paid with the salary, loan EMIs
         return hold != null;
     }
 
@@ -278,6 +281,7 @@ public class PayrollService {
             if (overrideReason == null || overrideReason.isBlank()) throw new ForbiddenException("SAME_PERSON: you generated this payroll yourself. As Super Admin you can still approve it - give a reason");
         }
         jdbc.update("UPDATE hr_payslip SET approved_by = ?, approved_at = NOW() WHERE run_id = ? AND approved_at IS NULL", me(), runId);
+        loans.onRunApproved(runId);   // the EMIs of these slips go into the loan ledger and finished loans are closed
         jdbc.update("UPDATE hr_payroll_run SET status = 'APPROVED', approved_by = ?, approved_at = NOW() WHERE id = ?", me(), runId);
         audit.log("PAYROLL", runId, null, "UPDATE", "status", String.valueOf(r.get("status")), (same ? "APPROVED (Super Admin, same person as the maker)" : "APPROVED") + ", " + pending + " slip(s)", same ? overrideReason : null);
         return Map.of("approved", pending);

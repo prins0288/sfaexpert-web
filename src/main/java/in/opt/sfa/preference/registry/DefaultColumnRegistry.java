@@ -73,6 +73,10 @@ public final class DefaultColumnRegistry {
                 col("visual", null), col("slide", null), col("kind", null), col("showings", null), col("total", null), col("avg", null));
         register("USER_CREDENTIALS",
                 col("code", null), col("name", null), col("designation", "entity.designation"), col("state", "entity.state"), col("hq", "entity.hq"), col("mobile", null), col("email", null), col("username", null), col("password", null), col("lastLogin", null), col("status", null));
+        register("HR_LOANS",
+                col("code", null), col("name", null), col("type", null), col("amount", null), col("interest", null), col("emis", null), col("emi", null), col("first", null), col("recovered", null), col("balance", null), col("status", null));
+        register("HR_ADJUSTMENTS",
+                col("code", null), col("name", null), col("month", null), col("kind", null), col("head", null), col("amount", null), col("reason", null), col("status", null), col("madeBy", null), col("approvedBy", null), col("inSlip", null));
         register("LMS_RESULTS",
                 col("code", null), col("name", null), col("division", null), col("state", "entity.state"), col("hq", "entity.hq"), col("designation", "entity.designation"), col("manager", null), col("course", null), col("category", null), col("assigned", null), col("due", null), col("status", null), col("progress", null), col("attempts", null), col("best", null), col("completed", null));
         register("LMS_RESULTS_COURSE",
