@@ -21,7 +21,7 @@ public class RefreshToken {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long oid;
+    private Long id;
 
     @Column(nullable = false, unique = true, length = 128)
     private String token;

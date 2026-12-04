@@ -85,6 +85,7 @@ public class TenantDataSourceManager {
     }
 
     private HikariDataSource build(String companyCode) {
+        //log.info("====================companyCode {}", companyCode);
         TenantConfig cfg = tenantConfigRepositoryProvider.getObject()
                 .findByCompanyCode(companyCode)
                 .orElseThrow(() -> new IllegalStateException(

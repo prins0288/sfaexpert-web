@@ -27,8 +27,9 @@ import java.util.Map;
  *   - a branch (no href) whose children are all hidden is pruned, so the menu
  *     never shows an empty parent.
  *
- * Role-based gating was removed with the roles column; endpoints stay role-gated
- * server-side, so hiding a menu item is a navigation concern only.
+ * Admin tools (Menu Master, Permission Master, Password Reset, Settings …) are left out
+ * of a user's / manager's menu unless an admin shows them through an override. Endpoints
+ * stay role-gated server-side, so hiding a menu item is a navigation concern only.
  */
 @Service
 public class MenuService {
@@ -106,20 +107,21 @@ public class MenuService {
         byParent.values().forEach(list -> list.sort(
                 java.util.Comparator.comparingInt((CompanyMenuSelf m) -> effSort.get(m.getId())).thenComparingLong(CompanyMenuSelf::getId)));
 
+        boolean admin = in.opt.sfa.tenant.team.TeamScope.isAdmin();
         List<MenuNode> roots = new ArrayList<>();
         for (CompanyMenuSelf top : byParent.getOrDefault(null, List.of())) {
-            MenuNode node = build(top, byParent, ov);
+            MenuNode node = build(top, byParent, ov, admin);
             if (node != null) roots.add(node);
         }
         return roots;
     }
 
-    private MenuNode build(CompanyMenuSelf item, Map<Long, List<CompanyMenuSelf>> byParent, Map<Long, MenuVisibility> ov) {
-        if (!visible(item, ov)) return null;   // hides the node and its whole subtree
+    private MenuNode build(CompanyMenuSelf item, Map<Long, List<CompanyMenuSelf>> byParent, Map<Long, MenuVisibility> ov, boolean admin) {
+        if (!visible(item, ov, admin)) return null;   // hides the node and its whole subtree
 
         List<MenuNode> children = new ArrayList<>();
         for (CompanyMenuSelf child : byParent.getOrDefault(item.getId(), List.of())) {
-            MenuNode c = build(child, byParent, ov);
+            MenuNode c = build(child, byParent, ov, admin);
             if (c != null) children.add(c);
         }
 
@@ -134,10 +136,22 @@ public class MenuService {
                 children.isEmpty() ? List.of() : children);
     }
 
-    /** Effective visibility: per-employee override row wins, else the global flag. */
-    private boolean visible(CompanyMenuSelf item, Map<Long, MenuVisibility> ov) {
+    /** Pages that are admin tools: a user / manager does not get them in the menu unless an admin shows them (override). */
+    private static final java.util.Set<String> ADMIN_ONLY_PAGES = java.util.Set.of(
+            "menumaster", "menucopy", "permissionmaster", "passwordreset",
+            "designationmaster", "menuauditreport", "settings");
+    /** Admin-only branches without a page: Copy Data, Data Transfer. */
+    private static final java.util.Set<Long> ADMIN_ONLY_IDS = java.util.Set.of(503L, 504L);
+
+    /**
+     * Effective visibility: the per-employee override row wins (an admin can show / hide anything for
+     * anyone), else admin tools are hidden from user / manager level, else the global flag.
+     */
+    private boolean visible(CompanyMenuSelf item, Map<Long, MenuVisibility> ov, boolean admin) {
         MenuVisibility o = ov.get(item.getId());
         if (o != null) return Boolean.TRUE.equals(o.getIsVisible());
+        // Set.of(..).contains(null) throws, and branch rows have no page
+        if (!admin && (ADMIN_ONLY_IDS.contains(item.getId()) || (item.getPage() != null && ADMIN_ONLY_PAGES.contains(item.getPage())))) return false;
         return !Boolean.FALSE.equals(item.getIsVisible());
     }
 

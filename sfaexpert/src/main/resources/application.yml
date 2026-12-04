@@ -1,0 +1,118 @@
+server:
+  port: 8082
+  # Honour X-Forwarded-* (incl. X-Forwarded-Prefix "/sfaexpert") from the reverse
+  # proxy, so any server-generated URL/redirect is built under the sub-path.
+  forward-headers-strategy: framework
+  # Allow large request headers (big JWTs / cookies) — 64 KB.
+  max-http-request-header-size: 65536
+  tomcat:
+    # Allow large uploads (multipart forms and big JSON/base64 bodies) — 500 MB.
+    max-http-form-post-size: 524288000     # 500 MB
+    max-swallow-size: 524288000            # 500 MB
+
+spring:
+  application:
+    name: sfaexpert
+  jpa:
+    open-in-view: false   # important: don't hold tenant connections across the view layer
+    # Spring Boot 4 note: Boot's HibernateDefaultDdlAutoProvider probes the datasource
+    # (EmbeddedDatabaseConnection.isEmbedded -> getConnection) at startup to choose a default
+    # ddl-auto. The tenant routing datasource has NO tenant bound at startup and throws, so we
+    # set ddl-auto explicitly here — that short-circuits the probe and keeps the tenant pool
+    # lazy (opened only on login / first authenticated request), exactly as designed.
+    hibernate:
+      ddl-auto: validate
+  # ---- File upload limits (max 500 MB) ----
+  servlet:
+    multipart:
+      max-file-size: 500MB
+      max-request-size: 500MB
+
+  # ---- DevTools: auto-recompile (VS Code) + auto-restart the app on save ----
+  devtools:
+    restart:
+      enabled: true
+      poll-interval: 2s      # how often devtools checks the classpath for changed .class files
+      quiet-period: 1s       # wait this long after the last change before restarting
+    livereload:
+      enabled: true
+
+app:
+  # ---- External file storage — EVERY uploaded file is read / written here ----
+  # Base folder ON DISK, OUTSIDE the app (FileStorageService is the only class
+  # that touches it). Layout, one folder per tenant and per module:
+  #   <base-dir>/<companyCode>/<module>/<file>              e.g. acme/brandMaster/ab12.png
+  #   <base-dir>/<companyCode>/<module>/thumbnail/<file>    e.g. acme/brandMaster/thumbnail/ab12_thumb.jpg
+  # Set this to your folder (or via the STORAGE_BASE_DIR env var), e.g.
+  #   base-dir: D:/sfa-storage        (Windows)      /var/sfa-storage   (Linux)
+  # Default is ./sfa-storage next to the running app.
+  storage:
+    base-dir: ${STORAGE_BASE_DIR:./sfa-storage}
+
+  # ---- Upload limits for FileUploadService (per file, in MB) ----
+  upload:
+    max-image-mb: 5          # brand / item / photo images
+    max-document-mb: 20      # PDFs and other documents
+    # picture saved (as "<record name>.jpg") when no image is uploaded;
+    # replace src/main/resources/defaults/no-image.jpg, or point to a file:  file:D:/sfa/no-image.jpg
+    default-image: classpath:defaults/no-image.jpg
+    # extra words (comma separated) that make an uploaded file name "auto-generated"
+    # on top of the built-in WhatsApp / IMG_ / Screenshot / download … rules
+    blocked-name-words: ""
+
+  # ---- COMMON database (users + tenant_config live here) ----
+  # These bind straight to the HikariDataSource (see CommonDataSourceConfig),
+  # so the common pool's HikariCP tuning lives HERE in application.yml.
+  # (Per-tenant Hikari settings, by contrast, live in the tenant_config table.)
+  datasource:
+    common:
+      jdbc-url: jdbc:mysql://localhost:3306/sfa_central?useSSL=false&serverTimezone=UTC&characterEncoding=UTF-8&useUnicode=true
+      username: myroot
+      password:
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      # ---- HikariCP config for the COMMON pool ----
+      pool-name: common-pool
+      maximum-pool-size: 10
+      # minimum-idle 0  => Hikari koi idle connection reserve nahi rakhta.
+      # Jab koi query nahi chal rahi, saare connections idle-timeout ke baad
+      # close ho jaate hain -> MySQL me zero "Sleep" connection. Zaroorat pe
+      # naya connection on-demand khulta hai (~few ms latency).
+      minimum-idle: 0
+      connection-timeout: 20000      # 20s
+      # idle-timeout 30 min: itni der tak use na hone par idle connection close.
+      # (idle-timeout < max-lifetime hona chahiye, warna Hikari ise disable kar deta hai.)
+      idle-timeout: 1800000          # 30 min -> "30 min tak request na aaye to pool khaali"
+      max-lifetime: 3600000          # 60 min
+      keepalive-time: 0              # 0 = disabled
+      auto-commit: true
+
+  # ---- JWT (access token) + refresh token ----
+  # Access token (short-lived, sent as "Bearer ..." on every request) — expiration-ms
+  # is in MILLISECONDS. Examples: 1 hour = 3600000, 1 day = 86400000, 7 days = 604800000.
+  # Refresh token (long-lived, opaque, stored in the refresh_token table — see
+  # in.opt.sfa.auth.AuthService) — refresh-expiration-days is in DAYS.
+  # For a 1-year refresh session: refresh-expiration-days: 365
+  jwt:
+    # MUST be at least 32 characters for HS256. Change in production.
+    secret: change-this-super-secret-key-please-min-32-bytes-0123456789
+    expiration-ms: 28800000            # access token lifetime — 1 hour
+    refresh-expiration-days: 365      # refresh token lifetime — 1 year
+
+  # ---- Tenant pools ----
+  tenant:
+    idle-timeout-minutes: 30      # auto-close a tenant DS after this much inactivity
+
+# ---- Swagger / OpenAPI (springdoc) ----
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: alpha
+    tags-sorter: alpha
+    display-request-duration: true
+
+logging:
+  level:
+    in.opt.sfa.tenant.datasource: INFO
+    in.opt.sfa.auth: INFO
