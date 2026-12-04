@@ -634,10 +634,14 @@
     document.querySelectorAll("#sfaNav .sfa-menu-item.has-sub").forEach((item) => {
       item.addEventListener("mouseenter", () => {
         positionFlyout(item); clearTimeout(item._hold); item.classList.remove("hold");
-        item._shown = !item.parentElement.hasAttribute("data-holding");   // an item the mouse only passes while another flyout is held does not show its own
-        sync(item.parentElement);
+        const list = item.parentElement; item._shown = !list.hasAttribute("data-holding");   // an item the mouse only passes while another flyout is held does not show its own ...
+        sync(list);
+        if (!item._shown) item._dwell = setTimeout(() => {   // ... unless the mouse stays on it: then the held flyout is let go and this one opens
+          Array.from(list.children).forEach((sib) => { clearTimeout(sib._hold); sib.classList.remove("hold"); }); item._shown = true; sync(list);
+        }, 220);
       });
       item.addEventListener("mouseleave", () => {
+        clearTimeout(item._dwell);
         if (!item._shown) return;   // only a flyout that was showing is held
         item.classList.add("hold"); sync(item.parentElement); clearTimeout(item._hold);
         item._hold = setTimeout(() => { item.classList.remove("hold"); sync(item.parentElement); }, 800);
