@@ -128,6 +128,8 @@ public class DcrDto {
         private String mobile;
         private String contactPerson;
         private String address;
+        /** The employee asks to add this unlisted client to his client list (the admin / manager approves it). */
+        private Boolean addToList;
         // read-only
         private Integer approvalStatus;
     }

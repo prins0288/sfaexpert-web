@@ -362,6 +362,7 @@ public class DcrService {
             u.setSpecialityId(lng(r.get("speciality_id"))); u.setCategoryId(lng(r.get("category_id"))); u.setQualification((String) r.get("qualification"));
             u.setMobile((String) r.get("mobile")); u.setContactPerson((String) r.get("contact_person")); u.setAddress((String) r.get("address"));
             u.setApprovalStatus(((Number) r.get("approval_status")).intValue());
+            u.setAddToList(r.get("add_to_list") != null && ((Number) r.get("add_to_list")).intValue() == 1);
             fillCall(u, r, items.get(key(2, uid)), leaflets.get(key(2, uid)), treatments.get(key(2, uid)), joint.get(key(2, uid)));
             d.getUnlisted().add(u);
         }
@@ -659,6 +660,7 @@ public class DcrService {
             uAddr[i] = known != null ? known : geo.reverse(u.getCheckinLat().doubleValue(), u.getCheckinLng().doubleValue());
         }
         long dcrId;
+        List<Map<String, Object>> keepApproved = new ArrayList<>();   // unlisted calls already decided: a new save of the day must not lose the decision
         if (existing.isEmpty()) {
             KeyHolder kh = new GeneratedKeyHolder();
             jdbc.update(con -> {
@@ -669,6 +671,7 @@ public class DcrService {
             dcrId = kh.getKey().longValue();
         } else {
             dcrId = ((Number) existing.get(0).get("dcr_id")).longValue();
+            try { keepApproved.addAll(jdbc.queryForList("SELECT client_name, mobile, client_type_id, approval_status, approved_by, approved_at, approved_area_id, client_id, reject_reason FROM dcr_unlisted_client_summary WHERE dcr_id = ? AND approval_status <> 0", dcrId)); } catch (org.springframework.dao.DataAccessException e) { /* migration 148 not run yet */ }
             for (String t : List.of("dcr_client_sample", "dcr_leaflets_summary", "dcr_client_treatment", "dcr_sm_visits", "dcr_expense",
                     "dcr_area_summary", "dcr_client_summary", "dcr_unlisted_client_summary")) {
                 jdbc.update("DELETE FROM " + t + " WHERE dcr_id = ?", dcrId);
@@ -743,6 +746,12 @@ public class DcrService {
                 return ps;
             }, kh);
             long uid = kh.getKey().longValue();
+            try {   // the request to add the client to the list, and the decision of the approver when this call was already decided before the day was saved again
+                jdbc.update("UPDATE dcr_unlisted_client_summary SET add_to_list = ? WHERE id = ?", Boolean.TRUE.equals(u.getAddToList()) ? 1 : 0, uid);
+                for (Map<String, Object> k : keepApproved) if (String.valueOf(k.get("client_name")).equalsIgnoreCase(u.getClientName().trim()) && java.util.Objects.equals(k.get("mobile"), nz(u.getMobile())) && java.util.Objects.equals(k.get("client_type_id") == null ? null : ((Number) k.get("client_type_id")).longValue(), u.getClientTypeId())) {
+                    jdbc.update("UPDATE dcr_unlisted_client_summary SET approval_status = ?, approved_by = ?, approved_at = ?, approved_area_id = ?, client_id = ?, reject_reason = ? WHERE id = ?", k.get("approval_status"), k.get("approved_by"), k.get("approved_at"), k.get("approved_area_id"), k.get("client_id"), k.get("reject_reason"), uid); break;
+                }
+            } catch (org.springframework.dao.DataAccessException e) { /* migration 148 not run yet */ }
             String ua = uAddr[f.getUnlisted().indexOf(u)];
             if (geoCols && ua != null) jdbc.update("UPDATE dcr_unlisted_client_summary SET checkin_address = ? WHERE id = ?", ua, uid);
             if (outCols) storeOut("dcr_unlisted_client_summary", "id = ?", new Object[]{uid}, u.getCheckoutLat(), u.getCheckoutLng(), oldOut);

@@ -611,7 +611,7 @@
     render(); editCall('v', ST.visits.length - 1);   // same sheet: its content is replaced (closing + reopening it would race)
   }
   function newUnlisted(code) {
-    ST.unlisted.push({ key: 'n' + (++KEYSEQ), worktypeCode: code, clientName: '', clientTypeId: '', specialityId: '', categoryId: '', qualification: '', mobile: '', contactPerson: '', address: '', areaId: '',
+    ST.unlisted.push({ key: 'n' + (++KEYSEQ), worktypeCode: code, clientName: '', clientTypeId: '', specialityId: '', categoryId: '', qualification: '', mobile: '', contactPerson: '', address: '', areaId: '', addToList: false,
       visitType: (OPT.visitTypes[0] || ''), activityType: '', inTime: '', outTime: '', checkinAt: '', checkinLat: null, checkinLng: null, pobValue: '', remarks: '', refused: false,
       nextVisit: '', nextVisitPriority: '', nextVisitRemarks: '', signaturePath: '', items: [], leaflets: [], treatments: [], jointWith: [] });
     render(); editCall('u', ST.unlisted.length - 1, true);
@@ -727,7 +727,8 @@
         ${field('Qualification', `<input class="form-control" value="${esc(o.qualification)}" oninput="${o_('qualification')}=this.value" />`, 'col-6')}
         ${field('Contact person', `<input class="form-control" value="${esc(o.contactPerson)}" oninput="${o_('contactPerson')}=this.value" />`, 'col-6')}
         ${field('Area', `<select class="form-select" data-no-search onchange="${o_('areaId')}=this.value">${opts(OPT.areas, o.areaId, 'Select area')}</select>`)}
-        ${field('Address', `<textarea class="form-control" rows="2" oninput="${o_('address')}=this.value">${esc(o.address)}</textarea>`)}</div>`;
+        ${field('Address', `<textarea class="form-control" rows="2" oninput="${o_('address')}=this.value">${esc(o.address)}</textarea>`)}</div>
+      <div class="dcr-sec" data-i18n="ul.addTitle">Add to my client list</div><div class="form-check form-switch mb-1"><input class="form-check-input" type="checkbox" id="addListSw" ${o.addToList ? 'checked' : ''} onchange="${o_('addToList')}=this.checked"><label class="form-check-label" for="addListSw"><span data-i18n="ul.addQ">Add this client to my client list?</span> <small class="text-muted" data-i18n="ul.addHelp">Yes: your manager / admin approves it into the client list.</small></label></div>`;
     }
     if (!u) h = clientHead(o) + h;
     if (!o.inTime) {
@@ -1183,7 +1184,7 @@
       stayAreaId: n(ST.stayAreaId), stayHotel: s(ST.stayHotel), jointWith: ST.jointWith, submit,
       visits: ST.visits.filter(v => v.inTime).map(v => Object.assign({ clientId: v.clientId }, callPayload(v))),   // only checked-in calls are saved
       unlisted: ST.unlisted.filter(u => u.inTime).map(u => Object.assign({ key: u.key, clientName: u.clientName, clientTypeId: n(u.clientTypeId), specialityId: n(u.specialityId), categoryId: n(u.categoryId),
-        qualification: s(u.qualification), mobile: s(u.mobile), contactPerson: s(u.contactPerson), address: s(u.address) }, callPayload(u))),
+        qualification: s(u.qualification), mobile: s(u.mobile), contactPerson: s(u.contactPerson), address: s(u.address), addToList: !!u.addToList }, callPayload(u))),
       expenses: ST.expenses.map(e => ({ expenseId: Number(e.expenseId), amount: Number(e.amount), description: s(e.description), clientKind: e.clientKind || 0, clientId: e.clientId, unlistedKey: e.unlistedKey,
         fromAreaId: n(e.fromAreaId), toAreaId: n(e.toAreaId), startKm: n(e.startKm), endKm: n(e.endKm), startImagePath: s(e.startImagePath), endImagePath: s(e.endImagePath),
         fileName: s(e.fileName), fileType: s(e.fileType), filePath: s(e.filePath) })) };

@@ -79,6 +79,12 @@ public final class DefaultColumnRegistry {
                 col("code", null), col("name", null), col("month", null), col("kind", null), col("head", null), col("amount", null), col("reason", null), col("status", null), col("madeBy", null), col("approvedBy", null), col("inSlip", null));
         register("TRANSFER_HISTORY",
                 col("id", null), col("doneAt", null), col("mode", null), col("from", null), col("to", null), col("clients", null), col("areasMoved", null), col("areasCreated", null), col("status", null), col("doneBy", null), col("note", null));
+        register("UNLISTED_SUMMARY",
+                col("code", null), col("name", null), col("designation", "entity.designation"), col("total", null), col("doctors", null), col("retailers", null), col("parties", null), col("asked", null), col("pending", null), col("approved", null), col("rejected", null));
+        register("UNLISTED_LIST",
+                col("date", null), col("code", null), col("emp", null), col("client", null), col("type", null), col("category", null), col("speciality", null), col("mobile", null), col("visitArea", null), col("area", null), col("asked", null), col("status", null), col("by", null));
+        register("UNLISTED_LOG",
+                col("at", null), col("action", null), col("code", null), col("emp", null), col("client", null), col("type", null), col("clientCode", null), col("areaFrom", null), col("areaTo", null), col("by", null), col("role", null), col("note", null));
         register("LMS_RESULTS",
                 col("code", null), col("name", null), col("division", null), col("state", "entity.state"), col("hq", "entity.hq"), col("designation", "entity.designation"), col("manager", null), col("course", null), col("category", null), col("assigned", null), col("due", null), col("status", null), col("progress", null), col("attempts", null), col("best", null), col("completed", null));
         register("LMS_RESULTS_COURSE",
