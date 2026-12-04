@@ -627,14 +627,21 @@
     // CSS :hover also reveals a flyout (desktop mouse) without going through
     // the click handler above — reposition on hover too, or a long list (e.g.
     // Mapping) opened by mouse would still run off the bottom of the screen.
-    // The flyout is fixed to the side, so the mouse has to cross the neighbouring items to reach it: it is kept open for a moment
-    // after the mouse leaves its item (class "hold"), and closed at once when the mouse enters another item of the same list.
+    // The flyout is fixed to the side, so the mouse has to cross the neighbouring items to reach it. It is kept open for a moment after the
+    // mouse leaves its item (class "hold"); while it is held, the neighbours do not open their own flyouts (data-holding on the list), so the
+    // mouse can pass over them. Coming back into the item or its flyout ends the hold; a hold ends by itself after 0.8 second.
+    const sync = (list) => { if (list) list.toggleAttribute("data-holding", !!list.querySelector(":scope > .sfa-menu-item.hold")); };
     document.querySelectorAll("#sfaNav .sfa-menu-item.has-sub").forEach((item) => {
       item.addEventListener("mouseenter", () => {
         positionFlyout(item); clearTimeout(item._hold); item.classList.remove("hold");
-        const list = item.parentElement; if (list) Array.from(list.children).forEach((sib) => { if (sib !== item && sib.classList && sib.classList.contains("hold")) { clearTimeout(sib._hold); sib.classList.remove("hold"); } });
+        item._shown = !item.parentElement.hasAttribute("data-holding");   // an item the mouse only passes while another flyout is held does not show its own
+        sync(item.parentElement);
       });
-      item.addEventListener("mouseleave", () => { item.classList.add("hold"); clearTimeout(item._hold); item._hold = setTimeout(() => item.classList.remove("hold"), 500); });
+      item.addEventListener("mouseleave", () => {
+        if (!item._shown) return;   // only a flyout that was showing is held
+        item.classList.add("hold"); sync(item.parentElement); clearTimeout(item._hold);
+        item._hold = setTimeout(() => { item.classList.remove("hold"); sync(item.parentElement); }, 800);
+      });
     });
     bindMenuOutsideClose();
     // favorite star toggles

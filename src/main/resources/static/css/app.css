@@ -437,7 +437,8 @@ a.sfa-menu-leaf.active { background: var(--sfa-primary-soft); color: var(--sfa-p
 .sfa-menu-item.has-sub:hover > .sfa-menu-flyout,
 .sfa-menu-item.has-sub:focus-within > .sfa-menu-flyout,
 .sfa-menu-item.has-sub.open > .sfa-menu-flyout,
-.sfa-menu-item.has-sub.hold > .sfa-menu-flyout { display: block; }   /* .open = tap on touch */
+.sfa-menu-item.has-sub.hold > .sfa-menu-flyout { display: block; }
+[data-holding] > .sfa-menu-item.has-sub:not(.hold):not(.open) > .sfa-menu-flyout { display: none !important; }   /* the mouse is on its way to a held flyout: the items it passes do not open theirs */   /* .open = tap on touch */
 
 /* ========================================================================== */
 /*  CARDS / SECTIONS                                                           */
