@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>/* reverse-proxy sub-path support: make relative css/js resolve under the deploy prefix (e.g. /sfaexpert), "" locally */
+  (function(){try{var p=location.pathname,m=p.match(/^(.*?)\/u\/\d+(\/|$)/),c=m?m[1]:p.replace(/\/[^\/]*$/,'');document.write('<base href="'+(c||'')+'/">');}catch(e){}})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarSFA &middot; Data Transfer / Copy</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet" />
+  <link href="css/app.css" rel="stylesheet" />
+  <link href="css/app-ui.css" rel="stylesheet" />
+  <script>
+    /* Apply the saved theme (mode / layout / density / colours) BEFORE first
+       paint so there is no flash. theme.js re-applies from the server after. */
+    (function () {
+      try {
+        var d = document.documentElement, s = localStorage;
+        // theme is PER TENANT and several tenants can be signed in at once
+        // (/u/0, /u/1...), so these caches are scoped to the account slot —
+        // a shared key would paint the last-customised tenant's colours here.
+        var m = location.pathname.match(/\/u\/(\d+)(\/|$)/), q = '_u' + (m ? m[1] : '0');
+        d.setAttribute('data-theme', s.getItem('sfa_mode' + q) || 'light');
+        d.setAttribute('data-nav', s.getItem('sfa_nav' + q) || 'vertical');
+        d.setAttribute('data-density', s.getItem('sfa_density' + q) || 'comfortable');
+        var f = s.getItem('sfa_font' + q); if (f) d.style.setProperty('--sfa-font-scale', f);
+        var c = s.getItem('sfa_theme' + q);
+        if (c) { c = JSON.parse(c); var t = (c.resolved && c.resolved[c.mode]) || {};
+          for (var k in t) d.style.setProperty('--sfa-' + k, t[k]); }
+      } catch (e) {}
+    })();
+  </script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7.5rem; flex: 1 1 7.5rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  .ex-wrap { max-height: calc(100vh - 330px); min-height: 280px; overflow: auto; border: 1px solid var(--bs-border-color); border-radius: .4rem; }
+  table.ex { border-collapse: separate; border-spacing: 0; font-size: .78rem; width: max-content; min-width: 100%; }
+  table.ex th, table.ex td { border-right: 1px solid var(--bs-border-color); border-bottom: 1px solid var(--bs-border-color); padding: .25rem .4rem; vertical-align: middle; }
+  table.ex thead th { background: #0a5a78; color: #fff; position: sticky; top: 0; z-index: 3; text-align: center; white-space: nowrap; }
+  table.ex td.n { text-align: right; font-variant-numeric: tabular-nums; } table.ex td.route { min-width: 260px; } table.ex input { width: 5.4rem; text-align: right; } table.ex input.rm { width: 9rem; text-align: left; } table.ex input.bl { width: 3.6rem; }
+  table.ex tr.lv-U td { background: #d6e9ff; } table.ex tr.lv-M td { background: #ffe2a8; } table.ex tr.lv-A td { background: #e6d0ff; } table.ex tr.k-abs td { background: #ffd0d0; color: #842029; font-weight: 600; } table.ex tr.k-lv td { background: #d3f2dd; color: #0f5132; } table.ex tr.off td { color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); }
+  table.ex tfoot td { position: sticky; bottom: 0; background: #e7f0f4; font-weight: 700; z-index: 3; }
+  .lg { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; margin-right: .8rem; } .lg i { width: 1rem; height: 1rem; display: inline-block; border: 1px solid #0003; border-radius: .2rem; }
+  .flow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .78rem; } .flow span { padding: .15rem .6rem; border-radius: 1rem; background: var(--bs-tertiary-bg); } .flow span.on { background: #198754; color: #fff; } .flow span.cur { background: #fd7e14; color: #fff; }
+  tr.rp-click { cursor: pointer; }
+</style>
+<script>
+  // opened inside the popup of the Expense Dashboard (?embed=1): only the page content, no menu / header / footer
+  if (/[?&]embed=1/.test(location.search)) { var st = document.createElement('style'); st.textContent = '.sfa-sidebar,.sfa-backdrop,.sfa-main>:not(.sfa-content){display:none!important}.sfa-main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}.sfa-content{padding:.6rem!important}body{background:var(--bs-body-bg)}'; document.head.appendChild(st); }
+</script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; } .rp-kpi.bad { border-left-color: #dc3545; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; } tr.rp-click { cursor: pointer; } .rv.right { color: #0f5132; } .rv.wrong { color: #842029; }
+
+  .chip{display:inline-block;padding:.05rem .5rem;border-radius:1rem;font-size:.72rem;font-weight:600}.chip.s-DONE,.chip.s-APPLIED{background:#d1e7dd;color:#0f5132}.chip.s-ROLLED_BACK{background:#e2e3e5;color:#41464b}.chip.s-PARTIAL,.chip.s-SKIPPED{background:#fff3cd;color:#664d03}
+  .pk{position:relative}.pk .dd{position:absolute;z-index:2100;background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:.4rem;box-shadow:0 4px 14px #0003;min-width:100%;max-height:260px;overflow:auto}.pk .dd div{padding:.3rem .6rem;cursor:pointer;font-size:.82rem}.pk .dd div:hover{background:var(--bs-tertiary-bg)}
+  .opt-box{border:1px solid var(--bs-border-color);border-radius:.5rem;padding:.5rem .7rem}
+</style>
+</head>
+<body>
+<div id="app" data-page="datatransfer" data-title="Data Transfer / Copy"></div>
+<template id="pageContent">
+
+<div class="card mb-2">
+  <div class="card-header d-flex align-items-center flex-wrap gap-2"><span><i class="bi bi-arrow-left-right"></i> <span data-i18n="tr.title">Data Transfer / Copy</span></span>
+    <a class="btn btn-sm sfa-btn-outline ms-auto" href="master/transfer-history.html"><i class="bi bi-clock-history"></i> <span data-i18n="tr.history">Transfer History</span></a></div>
+  <div class="card-body">
+    <ul class="nav nav-pills mb-3" id="modes"><li class="nav-item"><button class="nav-link active" data-m="TRANSFER" onclick="setMode('TRANSFER')"><i class="bi bi-arrow-right-circle"></i> <span data-i18n="tr.transfer">Transfer (move)</span></button></li><li class="nav-item"><button class="nav-link" data-m="COPY" onclick="setMode('COPY')"><i class="bi bi-files"></i> <span data-i18n="tr.copy">Copy</span></button></li><li class="nav-item"><button class="nav-link" data-m="STATE" onclick="setMode('STATE')"><i class="bi bi-geo-alt"></i> <span data-i18n="tr.stateChange">Change state of an employee</span></button></li></ul>
+    <div class="alert alert-info py-2 small" id="modeHelp"></div>
+    <div class="row g-2">
+      <div class="col-md-6"><label class="form-label small fw-semibold" id="fromL" data-i18n="tr.from">From employee</label><div class="pk"><input class="form-control form-control-sm" id="fq" autocomplete="off" placeholder="Search by name or code, e.g. Asha"><div class="dd d-none" id="fdd"></div></div><div class="mt-1" id="fchosen"></div></div>
+      <div class="col-md-6" id="toBox"><label class="form-label small fw-semibold" data-i18n="tr.to">To employee</label><div class="pk"><input class="form-control form-control-sm" id="tq" autocomplete="off" placeholder="Search by name or code, e.g. Ravi"><div class="dd d-none" id="tdd"></div></div><div class="mt-1" id="tchosen"></div></div>
+    </div>
+    <div id="dataBox" class="mt-3 d-none">
+      <div class="row g-2"><div class="col-md-4"><div class="opt-box h-100"><div class="fw-semibold small mb-1" data-i18n="tr.types">What to take</div><div id="types"></div><div class="form-check mt-2"><input type="checkbox" class="form-check-input" id="o_noarea" checked><label class="form-check-label small" for="o_noarea"><span data-i18n="tr.noArea">Clients without an area</span> <span id="noAreaN"></span></label></div><div class="form-check"><input type="checkbox" class="form-check-input" id="o_inactive"><label class="form-check-label small" for="o_inactive" data-i18n="tr.inactive">Also inactive clients</label></div></div></div>
+        <div class="col-md-8"><div class="opt-box"><div class="d-flex align-items-center mb-1"><span class="fw-semibold small" data-i18n="tr.areas">Areas</span><div class="form-check ms-auto"><input type="checkbox" class="form-check-input" id="o_allareas" checked onchange="allAreasCh()"><label class="form-check-label small" for="o_allareas" data-i18n="tr.allAreas">All areas</label></div></div><div id="areas" style="max-height:260px;overflow:auto"></div><div class="small text-muted mt-1" data-i18n="tr.areaRule">An area itself moves with its clients only when no active client stays in it. Otherwise the new employee gets an area of the same name and the clients are put into it.</div></div></div></div>
+    </div>
+    <div id="stateBox" class="mt-3 d-none"><div class="row g-2"><div class="col-md-4"><label class="form-label small fw-semibold" data-i18n="tr.newState">New state</label><select class="form-select form-select-sm" id="s_state" onchange="stateCh()"></select></div><div class="col-md-4"><label class="form-label small fw-semibold" data-i18n="tr.newHq">New HQ (optional)</label><select class="form-select form-select-sm" id="s_hq"></select></div>
+      <div class="col-12"><div class="opt-box"><div class="form-check"><input type="radio" class="form-check-input" name="wd" id="wd1" value="1" checked><label class="form-check-label" for="wd1"><b data-i18n="tr.withData">With data</b> - <span data-i18n="tr.withDataHelp">the state (and HQ) of all his clients, retailers, parties and areas changes too</span></label></div><div class="form-check"><input type="radio" class="form-check-input" name="wd" id="wd0" value="0"><label class="form-check-label" for="wd0"><b data-i18n="tr.withoutData">Without data</b> - <span data-i18n="tr.withoutDataHelp">only the employee changes; his clients and areas stay as they are</span></label></div></div></div></div></div>
+    <div class="row g-2 mt-2"><div class="col-12"><label class="form-label small fw-semibold" data-i18n="tr.note">Note / reason</label><input class="form-control form-control-sm" id="note" maxlength="300" placeholder="e.g. Territory re-arranged from 1 April" data-i18n-ph="tr.ph.note"></div></div>
+    <div class="mt-3 d-flex gap-2 flex-wrap"><button class="btn btn-outline-primary" onclick="doPreview()"><i class="bi bi-eye"></i> <span data-i18n="tr.preview">Preview</span></button><button class="btn btn-primary" onclick="doRun()"><i class="bi bi-check2-circle"></i> <span id="runBtn"></span></button></div>
+    <div id="pv" class="mt-3"></div>
+  </div></div>
+
+</template>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/core/session.js"></script>
+<script src="js/core/endpoints.js"></script>
+<script src="js/core/http.js"></script>
+<script src="js/core/theme.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/core/i18n.js"></script>
+<script src="js/app.js"></script>
+<script src="js/core/uikit.js"></script>
+<script src="js/core/activity.js"></script>
+<script src="js/shell.js"></script>
+<script>
+
+  const T = (k, en) => (window.I18n ? I18n.t(k, en) : en);
+  const EP = '/api/transfer', esc = (v) => SFA.esc(v == null ? '' : v), g = (i) => document.getElementById(i);
+  let MODE = 'TRANSFER', EMPS = [], FROM = null, TO = null, OPT = null, ST = null;
+  window.pageInit = async function () {
+    try { EMPS = await Api.get(EP + '/employees'); ST = await Api.get(EP + '/states'); } catch (e) { SFA.toast(e.message, false); return; }
+    picker('fq', 'fdd', (e) => setFrom(e)); picker('tq', 'tdd', (e) => setTo(e));
+    g('s_state').innerHTML = '<option value="">-</option>' + ST.states.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join(''); stateCh(); setMode('TRANSFER');
+  };
+  function picker(inp, dd, pick) {
+    const i = g(inp), d = g(dd), show = () => { const q = i.value.trim().toLowerCase(), l = EMPS.filter(x => !q || x.label.toLowerCase().includes(q)).slice(0, 40); d.innerHTML = l.map((x, k) => `<div data-i="${k}">${esc(x.label)} <small class="text-muted">${esc(x.state || '')}${x.hq ? ' · ' + esc(x.hq) : ''} · ${x.clients} ${T('tr.clientsShort', 'clients')}</small></div>`).join('') || '<div class="text-muted">-</div>'; d.classList.remove('d-none'); d.onclick = (ev) => { const t = ev.target.closest('div[data-i]'); if (!t) return; pick(l[+t.dataset.i]); d.classList.add('d-none'); i.value = ''; }; };
+    i.onfocus = show; i.oninput = show; document.addEventListener('click', (e) => { if (!e.target.closest('.pk')) d.classList.add('d-none'); });
+  }
+  const chosen = (e, fn) => e ? `<span class="badge text-bg-primary">${esc(e.label)} <small>(${esc(e.state || '-')}${e.hq ? ' · ' + esc(e.hq) : ''})</small> <a href="#" class="text-white text-decoration-none" onclick="${fn}(null);return false">&times;</a></span>` : '';
+  window.setFrom = async function (e) { FROM = e; g('fchosen').innerHTML = chosen(e, 'setFrom'); g('pv').innerHTML = ''; OPT = null; g('dataBox').classList.add('d-none'); if (e && MODE !== 'STATE') await loadOpt(); };
+  window.setTo = function (e) { TO = e; g('tchosen').innerHTML = chosen(e, 'setTo'); g('pv').innerHTML = ''; };
+  async function loadOpt() {
+    try { OPT = await Api.get(EP + '/options', { query: { empId: FROM.id } }); } catch (e) { SFA.toast(e.message, false); return; }
+    g('types').innerHTML = OPT.types.map(t => `<div class="form-check"><input type="checkbox" class="form-check-input tchk" id="t_${t.id}" value="${t.id}" checked><label class="form-check-label small" for="t_${t.id}">${esc(t.name)} <span class="text-muted">(${t.active}/${t.total})</span></label></div>`).join('');
+    g('noAreaN').textContent = '(' + OPT.noArea + ')';
+    g('areas').innerHTML = OPT.areas.length ? OPT.areas.map(a => `<div class="form-check"><input type="checkbox" class="form-check-input achk" id="a_${a.id}" value="${a.id}" checked disabled><label class="form-check-label small" for="a_${a.id}"><b>${esc(a.name)}</b> <span class="text-muted">${esc(a.code)}</span>${a.home ? ` <span class="badge text-bg-secondary">${T('tr.home', 'home')}</span>` : ''} - ${a.clients} ${T('tr.clientsShort', 'clients')} ${a.byType.map(x => esc(x.name) + ' ' + x.n).join(', ')}</label></div>`).join('') : `<div class="text-muted small">${T('tr.noAreas', 'No area')}</div>`;
+    g('o_allareas').checked = true; g('dataBox').classList.remove('d-none');
+  }
+  window.allAreasCh = () => document.querySelectorAll('.achk').forEach(c => { c.disabled = g('o_allareas').checked; if (g('o_allareas').checked) c.checked = true; });
+  window.setMode = function (m) {
+    MODE = m; document.querySelectorAll('#modes .nav-link').forEach(b => b.classList.toggle('active', b.dataset.m === m)); g('pv').innerHTML = '';
+    g('toBox').classList.toggle('d-none', m === 'STATE'); g('stateBox').classList.toggle('d-none', m !== 'STATE'); g('dataBox').classList.toggle('d-none', m === 'STATE' || !OPT);
+    g('fromL').textContent = m === 'STATE' ? T('tr.employee', 'Employee') : T('tr.from', 'From employee');
+    g('modeHelp').textContent = m === 'TRANSFER' ? T('tr.help.transfer', 'Moves the clients, retailers and parties of the from-employee to the to-employee: their owner, state and area change. An area moves with them when no active client stays in it; otherwise the to-employee gets an area of the same name.') : m === 'COPY' ? T('tr.help.copy', 'Makes the same clients, retailers and parties (and the areas) again for the to-employee with all their details. The from-employee keeps his own.') : T('tr.help.state', 'Changes the state (and HQ) of one employee. With data, the state of all his clients, retailers, parties and areas changes too; without data only the employee changes.');
+    g('runBtn').textContent = m === 'TRANSFER' ? T('tr.doTransfer', 'Transfer now') : m === 'COPY' ? T('tr.doCopy', 'Copy now') : T('tr.doState', 'Change state now');
+    if (FROM && m !== 'STATE' && !OPT) loadOpt();
+  };
+  window.stateCh = function () { const s = g('s_state').value; g('s_hq').innerHTML = '<option value="">-</option>' + ST.hqs.filter(h => String(h.stateId) === String(s)).map(h => `<option value="${h.id}">${esc(h.name)}</option>`).join(''); };
+  function body() {
+    if (!FROM) throw new Error(T('tr.pickFrom', 'Choose the employee'));
+    if (MODE === 'STATE') { if (!g('s_state').value) throw new Error(T('tr.pickState', 'Choose the new state')); return { mode: 'STATE', fromEmp: FROM.id, stateId: g('s_state').value, hqId: g('s_hq').value || null, withData: g('wd1').checked, note: g('note').value.trim() || null }; }
+    if (!TO) throw new Error(T('tr.pickTo', 'Choose the to employee'));
+    const all = g('o_allareas').checked; return { mode: MODE, fromEmp: FROM.id, toEmp: TO.id, types: Array.from(document.querySelectorAll('.tchk:checked')).map(c => c.value), allAreas: all, areaIds: all ? [] : Array.from(document.querySelectorAll('.achk:checked')).map(c => c.value), includeNoArea: g('o_noarea').checked, includeInactive: g('o_inactive').checked, note: g('note').value.trim() || null };
+  }
+  const actL = { MOVE: T('tr.a.MOVE', 'The area moves with its clients'), CREATE: T('tr.a.CREATE', 'New area of the same name'), REUSE: T('tr.a.REUSE', 'Area of the same name already there - used'), HOME: T('tr.a.HOME', 'Home area - clients go to his home area') };
+  window.doPreview = async function () {
+    try { const r = await Api.post(EP + '/preview', body()); let h;
+      if (r.mode === 'STATE') h = `<div class="alert alert-secondary"><b>${esc(r.from)}</b>: ${esc(r.oldState)} → <b>${esc(r.newState)}</b><br>${r.withData ? T('tr.willChange', 'Will also change') + ': <b>' + r.clients + '</b> ' + T('tr.clientsShort', 'clients') + ', <b>' + r.areas + '</b> ' + T('tr.areasShort', 'areas') : T('tr.onlyEmp', 'Only the employee changes') + ' (' + r.clients + ' ' + T('tr.clientsShort', 'clients') + ', ' + r.areas + ' ' + T('tr.areasShort', 'areas') + ' ' + T('tr.stay', 'stay as they are') + ')'}</div>`;
+      else h = `<div class="alert alert-secondary"><div><b>${esc(r.from)}</b> → <b>${esc(r.to)}</b></div><div class="mt-1">${T('tr.clientsN', 'Clients, retailers, parties')}: <b>${r.clients}</b> ${Object.keys(r.byType).map(k => esc(k) + ' ' + r.byType[k]).join(', ')}${r.followers ? ' (' + r.followers + ' ' + T('tr.follow', 'go with their area') + ')' : ''}</div>${r.alreadyThere ? `<div class="text-danger small">${T('tr.alreadyThere', 'Already with the employee (will be skipped)')}: ${r.alreadyThere}</div>` : ''}<div>${T('tr.areasMovedN', 'Areas moving')}: <b>${r.areasMoved}</b> · ${T('tr.areasNewN', 'New areas')}: <b>${r.areasCreated}</b> · ${T('tr.areasReusedN', 'Areas reused')}: <b>${r.areasReused}</b></div>${r.stateChange ? `<div class="small text-muted">${T('tr.stateWillBe', 'State (and HQ) of the moved data become those of the to-employee')}</div>` : ''}${r.areas.length ? `<div class="mt-2"><table class="table table-sm mb-0"><thead><tr><th>${T('tr.area', 'Area')}</th><th>${T('tr.clientsShort', 'clients')}</th><th></th></tr></thead><tbody>${r.areas.map(a => `<tr><td>${esc(a.name)} <small class="text-muted">${esc(a.code)}</small></td><td>${a.clients}</td><td>${actL[a.action] || a.action}</td></tr>`).join('')}</tbody></table></div>` : ''}</div>`;
+      g('pv').innerHTML = h; } catch (e) { SFA.toast(e.message, false); }
+  };
+  window.doRun = async function () {
+    let b; try { b = body(); } catch (e) { SFA.toast(e.message, false); return; }
+    if (!confirm(g('runBtn').textContent + '?')) return;
+    try { const r = await Api.post(EP + '/execute', b); g('pv').innerHTML = `<div class="alert alert-success"><i class="bi bi-check2-circle"></i> ${T('tr.done', 'Done')} - ${T('tr.clientsN', 'Clients, retailers, parties')}: <b>${r.clients}</b>${r.areasMoved != null ? ', ' + T('tr.areasMovedN', 'Areas moving') + ': <b>' + r.areasMoved + '</b>, ' + T('tr.areasNewN', 'New areas') + ': <b>' + r.areasCreated + '</b>' : ''}${r.skipped ? ', ' + T('tr.skipped', 'skipped') + ': ' + r.skipped : ''}. <a href="master/transfer-history.html">${T('tr.seeHistory', 'See it in Transfer History (you can roll it back there)')} #${r.batchId}</a></div>`; if (MODE !== 'STATE') { OPT = null; EMPS = await Api.get(EP + '/employees', { noLoader: true }); if (FROM) { const f = EMPS.find(x => x.id === FROM.id); if (f) { FROM = f; g('fchosen').innerHTML = chosen(f, 'setFrom'); await loadOpt(); } } } }
+    catch (e) { SFA.toast(e.message, false); }
+  };
+
+</script>
+</body>
+</html>

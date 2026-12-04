@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>/* reverse-proxy sub-path support: make relative css/js resolve under the deploy prefix (e.g. /sfaexpert), "" locally */
+  (function(){try{var p=location.pathname,m=p.match(/^(.*?)\/u\/\d+(\/|$)/),c=m?m[1]:p.replace(/\/[^\/]*$/,'');document.write('<base href="'+(c||'')+'/">');}catch(e){}})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarSFA &middot; Transfer History</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet" />
+  <link href="css/app.css" rel="stylesheet" />
+  <link href="css/app-ui.css" rel="stylesheet" />
+  <script>
+    /* Apply the saved theme (mode / layout / density / colours) BEFORE first
+       paint so there is no flash. theme.js re-applies from the server after. */
+    (function () {
+      try {
+        var d = document.documentElement, s = localStorage;
+        // theme is PER TENANT and several tenants can be signed in at once
+        // (/u/0, /u/1...), so these caches are scoped to the account slot —
+        // a shared key would paint the last-customised tenant's colours here.
+        var m = location.pathname.match(/\/u\/(\d+)(\/|$)/), q = '_u' + (m ? m[1] : '0');
+        d.setAttribute('data-theme', s.getItem('sfa_mode' + q) || 'light');
+        d.setAttribute('data-nav', s.getItem('sfa_nav' + q) || 'vertical');
+        d.setAttribute('data-density', s.getItem('sfa_density' + q) || 'comfortable');
+        var f = s.getItem('sfa_font' + q); if (f) d.style.setProperty('--sfa-font-scale', f);
+        var c = s.getItem('sfa_theme' + q);
+        if (c) { c = JSON.parse(c); var t = (c.resolved && c.resolved[c.mode]) || {};
+          for (var k in t) d.style.setProperty('--sfa-' + k, t[k]); }
+      } catch (e) {}
+    })();
+  </script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7.5rem; flex: 1 1 7.5rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  .ex-wrap { max-height: calc(100vh - 330px); min-height: 280px; overflow: auto; border: 1px solid var(--bs-border-color); border-radius: .4rem; }
+  table.ex { border-collapse: separate; border-spacing: 0; font-size: .78rem; width: max-content; min-width: 100%; }
+  table.ex th, table.ex td { border-right: 1px solid var(--bs-border-color); border-bottom: 1px solid var(--bs-border-color); padding: .25rem .4rem; vertical-align: middle; }
+  table.ex thead th { background: #0a5a78; color: #fff; position: sticky; top: 0; z-index: 3; text-align: center; white-space: nowrap; }
+  table.ex td.n { text-align: right; font-variant-numeric: tabular-nums; } table.ex td.route { min-width: 260px; } table.ex input { width: 5.4rem; text-align: right; } table.ex input.rm { width: 9rem; text-align: left; } table.ex input.bl { width: 3.6rem; }
+  table.ex tr.lv-U td { background: #d6e9ff; } table.ex tr.lv-M td { background: #ffe2a8; } table.ex tr.lv-A td { background: #e6d0ff; } table.ex tr.k-abs td { background: #ffd0d0; color: #842029; font-weight: 600; } table.ex tr.k-lv td { background: #d3f2dd; color: #0f5132; } table.ex tr.off td { color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); }
+  table.ex tfoot td { position: sticky; bottom: 0; background: #e7f0f4; font-weight: 700; z-index: 3; }
+  .lg { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; margin-right: .8rem; } .lg i { width: 1rem; height: 1rem; display: inline-block; border: 1px solid #0003; border-radius: .2rem; }
+  .flow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .78rem; } .flow span { padding: .15rem .6rem; border-radius: 1rem; background: var(--bs-tertiary-bg); } .flow span.on { background: #198754; color: #fff; } .flow span.cur { background: #fd7e14; color: #fff; }
+  tr.rp-click { cursor: pointer; }
+</style>
+<script>
+  // opened inside the popup of the Expense Dashboard (?embed=1): only the page content, no menu / header / footer
+  if (/[?&]embed=1/.test(location.search)) { var st = document.createElement('style'); st.textContent = '.sfa-sidebar,.sfa-backdrop,.sfa-main>:not(.sfa-content){display:none!important}.sfa-main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}.sfa-content{padding:.6rem!important}body{background:var(--bs-body-bg)}'; document.head.appendChild(st); }
+</script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; } .rp-kpi.bad { border-left-color: #dc3545; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; } tr.rp-click { cursor: pointer; } .rv.right { color: #0f5132; } .rv.wrong { color: #842029; }
+
+  .chip{display:inline-block;padding:.05rem .5rem;border-radius:1rem;font-size:.72rem;font-weight:600}.chip.s-DONE,.chip.s-APPLIED{background:#d1e7dd;color:#0f5132}.chip.s-ROLLED_BACK{background:#e2e3e5;color:#41464b}.chip.s-PARTIAL,.chip.s-SKIPPED{background:#fff3cd;color:#664d03}
+  .pk{position:relative}.pk .dd{position:absolute;z-index:2100;background:var(--bs-body-bg);border:1px solid var(--bs-border-color);border-radius:.4rem;box-shadow:0 4px 14px #0003;min-width:100%;max-height:260px;overflow:auto}.pk .dd div{padding:.3rem .6rem;cursor:pointer;font-size:.82rem}.pk .dd div:hover{background:var(--bs-tertiary-bg)}
+  .opt-box{border:1px solid var(--bs-border-color);border-radius:.5rem;padding:.5rem .7rem}
+</style>
+</head>
+<body>
+<div id="app" data-page="transferhistory" data-title="Transfer History"></div>
+<template id="pageContent">
+
+<div class="card mb-2">
+  <div class="card-header d-flex align-items-center flex-wrap gap-2"><span><i class="bi bi-clock-history"></i> <span data-i18n="tr.history">Transfer History</span></span><small class="text-muted" id="rpSub"></small>
+    <div class="card-tools ms-auto d-flex gap-2 flex-wrap"><button class="btn btn-sm sfa-btn-outline" id="rpFBtn" onclick="rpFToggle()"><i class="bi bi-sliders"></i> <span data-i18n="rep.filters">Filters</span></button>
+      <button class="btn btn-sm sfa-btn-outline" data-bs-toggle="modal" data-bs-target="#activityModal"><i class="bi bi-clock-history"></i> <span data-i18n="rep.recent">Recent</span></button>
+      <a class="btn btn-sm btn-primary" href="master/data-transfer.html"><i class="bi bi-plus-lg"></i> <span data-i18n="tr.title">Data Transfer / Copy</span></a></div></div>
+  <div class="card-body rp-filters" id="rpFBody"><div class="row g-2 align-items-end">
+    <div class="col-6 col-md-2"><label class="form-label" data-i18n="rep.from">From</label><input type="date" class="form-control form-control-sm" id="f_from"></div>
+    <div class="col-6 col-md-2"><label class="form-label" data-i18n="rep.to">To</label><input type="date" class="form-control form-control-sm" id="f_to"></div>
+    <div class="col-6 col-md-2"><label class="form-label" data-i18n="tr.kind">Action</label><select class="form-select form-select-sm" id="f_mode"><option value="" data-i18n="common.all">All</option><option value="TRANSFER" data-i18n="tr.transfer">Transfer (move)</option><option value="COPY" data-i18n="tr.copy">Copy</option><option value="STATE" data-i18n="tr.stateChange">Change state of an employee</option></select></div>
+    <div class="col-6 col-md-3"><label class="form-label" data-i18n="entity.employee">Employee</label><select class="form-select form-select-sm" id="f_emp"></select></div>
+    <div class="col-6 col-md-2"><label class="form-label" data-i18n="common.status">Status</label><select class="form-select form-select-sm" id="f_status"><option value="" data-i18n="common.all">All</option><option value="DONE" data-i18n="tr.st.DONE">Done</option><option value="ROLLED_BACK" data-i18n="tr.st.ROLLED_BACK">Rolled back</option><option value="PARTIAL" data-i18n="tr.st.PARTIAL">Partly rolled back</option></select></div>
+    <div class="col-auto ms-md-auto d-flex gap-2"><button class="btn btn-sm btn-light" onclick="rpReset()" data-i18n="rep.reset">Reset</button><button class="btn btn-sm btn-primary" onclick="rpGo()"><i class="bi bi-search"></i> <span data-i18n="rep.show">Show</span></button></div></div></div>
+</div>
+<div class="rp-kpis" id="kp"></div>
+<div class="card"><div class="card-body" id="tbl"></div></div>
+<div class="modal fade" id="detModal" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title"><i class="bi bi-arrow-left-right"></i> <span id="detTitle"></span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="detBody"></div><div class="modal-footer"><button class="btn btn-outline-danger me-auto d-none" id="rbBtn" onclick="doRollback()"><i class="bi bi-arrow-counterclockwise"></i> <span data-i18n="tr.rollback">Roll back</span></button><button class="btn btn-light" data-bs-dismiss="modal" data-i18n="common.close">Close</button></div></div></div></div>
+<div class="modal fade" id="rbModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered"><div class="modal-content"><div class="modal-header sfa-modal"><h5 class="modal-title" data-i18n="tr.rollback">Roll back</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="small text-muted mb-2" data-i18n="tr.rbHelp">Everything is put back as it was. A record that was changed again afterwards, or a copy that is already used, is left as it is and shown with the reason.</div><label class="form-label small fw-semibold" data-i18n="ln.reason">Reason</label><input class="form-control" id="rb_note" maxlength="300" placeholder="e.g. Wrong employee chosen"></div><div class="modal-footer"><button class="btn btn-danger" onclick="rbOk()" data-i18n="tr.rollback">Roll back</button></div></div></div></div>
+<div class="modal fade" id="activityModal" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down"><div class="modal-content">
+  <div class="modal-header sfa-modal"><h5 class="modal-title"><i class="bi bi-clock-history"></i> <span data-i18n="rep.recentSearches">Recent searches</span></h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="activityList"></div></div></div></div>
+
+</template>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/core/session.js"></script>
+<script src="js/core/endpoints.js"></script>
+<script src="js/core/http.js"></script>
+<script src="js/core/theme.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/core/i18n.js"></script>
+<script src="js/app.js"></script>
+<script src="js/core/uikit.js"></script>
+<script src="js/core/activity.js"></script>
+<script src="js/shell.js"></script>
+<script>
+
+  const T = (k, en) => (window.I18n ? I18n.t(k, en) : en);
+  const REPORT_KEY = 'transferhistory', REPORT_LABEL = 'Transfer History', EP = '/api/transfer', esc = (v) => SFA.esc(v == null ? '' : v), g = (i) => document.getElementById(i);
+  let ROWS = [], ACT = null, DM = null, RM = null, CUR = null, EMPS = [], LASTLANG = window.I18n ? I18n.lang : 'en';
+  if (window.I18n) I18n.onChange(() => { if (I18n.lang !== LASTLANG) { LASTLANG = I18n.lang; draw(); } });
+  const dt = (d) => d ? String(d).replace('T', ' ').substring(0, 16) : '';
+  const chip = (s) => `<span class="chip s-${esc(s)}">${esc(T('tr.st.' + s, s))}</span>`;
+  const modeL = (m) => T('tr.m.' + m, m);
+  window.pageInit = async function () {
+    ACT = new bootstrap.Modal('#activityModal'); DM = new bootstrap.Modal('#detModal'); RM = new bootstrap.Modal('#rbModal');
+    g('activityModal').addEventListener('shown.bs.modal', () => Activity.renderInto('activityList', REPORT_KEY, applyActivity));
+    try { EMPS = await Api.get(EP + '/employees', { noLoader: true }); } catch (e) { EMPS = []; }
+    g('f_emp').innerHTML = '<option value="">' + T('common.all', 'All') + '</option>' + EMPS.map(e => `<option value="${esc(e.id)}">${esc(e.label)}</option>`).join('');
+    await rpGo();
+  };
+  const filterState = () => ({ from: g('f_from').value, to: g('f_to').value, mode: g('f_mode').value, emp: g('f_emp').value, status: g('f_status').value });
+  const query = () => { const f = filterState(); return { from: f.from || undefined, to: f.to || undefined, mode: f.mode || undefined, empId: f.emp || undefined, status: f.status || undefined }; };
+  function applyActivity(f) { ['from', 'to', 'mode', 'emp', 'status'].forEach(k => g('f_' + k).value = f[k] || ''); rpGo(); if (ACT) ACT.hide(); }
+  window.rpReset = function () { ['f_from', 'f_to', 'f_mode', 'f_emp', 'f_status'].forEach(i => g(i).value = ''); };
+  window.rpFToggle = function (close) { const b = g('rpFBody'), hide = close === true ? true : !b.classList.contains('d-none'); b.classList.toggle('d-none', hide); g('rpFBtn').classList.toggle('active', !hide); if (!hide) window.scrollTo(0, 0); };
+  window.rpGo = async function () {
+    try { ROWS = await Api.get(EP + '/history', { query: query() }); g('rpSub').textContent = ROWS.length + ' ' + T('ln.recordsN', 'records'); draw(); rpFToggle(true); window.scrollTo(0, 0); Activity.record(REPORT_KEY, REPORT_LABEL, filterState(), Activity.describe() + ' → ' + ROWS.length); }
+    catch (e) { SFA.toast(e.message, false); }
+  };
+  function draw() {
+    const kp = (l, v, c) => `<div class="rp-kpi ${c || ''}"><small>${l}</small><b>${v}</b></div>`, sum = (k) => ROWS.reduce((a, r) => a + (r[k] || 0), 0);
+    g('kp').innerHTML = kp(T('tr.actions', 'Actions'), ROWS.length) + kp(T('tr.clientsN', 'Clients, retailers, parties'), sum('clients')) + kp(T('tr.areasMovedN', 'Areas moving'), sum('areasMoved')) + kp(T('tr.st.ROLLED_BACK', 'Rolled back'), ROWS.filter(r => r.status !== 'DONE').length, 'warn');
+    const H = (f, k, en) => `<th data-field="${f}">${T(k, en)}</th>`;
+    g('tbl').innerHTML = `<table id="rT" data-screen-key="TRANSFER_HISTORY" class="table table-striped table-bordered nowrap" style="width:100%"><thead><tr><th>${T('common.sno', 'S.No')}</th>${H('id', 'tr.no', 'No.')}${H('doneAt', 'tr.when', 'Date and time')}${H('mode', 'tr.kind', 'Action')}${H('from', 'tr.from', 'From employee')}${H('to', 'tr.to', 'To employee')}${H('clients', 'tr.clientsN', 'Clients, retailers, parties')}${H('areasMoved', 'tr.areasMovedN', 'Areas moving')}${H('areasCreated', 'tr.areasNewN', 'New areas')}${H('status', 'common.status', 'Status')}${H('doneBy', 'tr.doneBy', 'Done by')}${H('note', 'tr.note', 'Note')}<th class="no-export">${T('ed.actions', 'Actions')}</th></tr></thead><tbody>
+      ${ROWS.map((r, i) => `<tr class="rp-click" onclick="detail(${r.id})"><td>${i + 1}</td><td>${r.id}</td><td data-order="${esc(r.doneAt)}">${esc(dt(r.doneAt))}</td><td>${modeL(r.mode)}</td><td>${esc(r.fromName)}</td><td>${esc(r.toName || '-')}</td><td class="n">${r.clients}</td><td class="n">${r.areasMoved}</td><td class="n">${r.areasCreated}</td><td>${chip(r.status)}</td><td>${esc(r.doneByName || '')} <small class="text-muted">${esc(r.doneByUser || '')}</small></td><td>${esc(r.note)}</td><td class="no-export"><button class="btn btn-sm btn-outline-secondary py-0" onclick="event.stopPropagation();detail(${r.id})"><i class="bi bi-eye"></i></button></td></tr>`).join('')}</tbody></table>`;
+    sfaDataTable('#rT', { order: [[2, 'desc']] });
+  }
+  const val = (j) => { if (!j) return ''; try { const o = JSON.parse(j); return Object.keys(o).map(k => k + ': ' + (o[k] == null ? '-' : o[k])).join(', '); } catch (e) { return j; } };
+  window.detail = async function (id) {
+    g('detBody').innerHTML = '<div class="text-center py-4"><span class="spinner-border"></span></div>'; g('rbBtn').classList.add('d-none'); DM.show();
+    try { const d = await Api.get(EP + '/history/' + id, { noLoader: true }); CUR = d; g('detTitle').textContent = '#' + d.id + ' ' + modeL(d.mode) + ' - ' + d.fromName + (d.toName ? ' → ' + d.toName : '');
+      g('detBody').innerHTML = `<div class="d-flex flex-wrap gap-3 mb-3">${chip(d.status)}<span>${T('tr.when', 'Date and time')}: <b>${esc(dt(d.doneAt))}</b></span><span>${T('tr.doneBy', 'Done by')}: <b>${esc(d.doneByName || '')}</b> <small class="text-muted">(${esc(d.doneByUser || '')})</small></span><span>${T('tr.clientsN', 'Clients, retailers, parties')}: <b>${d.clients}</b></span><span>${T('tr.areasMovedN', 'Areas moving')}: <b>${d.areasMoved}</b></span><span>${T('tr.areasNewN', 'New areas')}: <b>${d.areasCreated}</b></span></div>${d.note ? `<div class="mb-2"><span class="text-muted">${T('tr.note', 'Note')}:</span> ${esc(d.note)}</div>` : ''}${d.rolledBackAt ? `<div class="alert alert-secondary py-1">${T('tr.rolledBy', 'Rolled back by')} <b>${esc(d.rolledBackName || '')}</b> ${esc(dt(d.rolledBackAt))}: ${esc(d.rollbackNote)}</div>` : ''}
+        <div class="overflow-auto"><table class="table table-sm table-striped"><thead><tr><th>${T('tr.what', 'What')}</th><th>${T('ed.empCode', 'Code')}</th><th>${T('ed.name', 'Name')}</th><th>${T('ln.type', 'Type')}</th><th>${T('tr.change', 'Change')}</th><th>${T('tr.before', 'Before')}</th><th>${T('tr.after', 'After')}</th><th>${T('common.status', 'Status')}</th><th>${T('ln.note', 'Note')}</th></tr></thead><tbody>${d.items.map(x => `<tr><td>${T('tr.e.' + x.entity, x.entity)}</td><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.type)}</td><td>${T('tr.act.' + x.action, x.action)}</td><td><small>${esc(val(x.oldValues))}</small></td><td><small>${esc(val(x.newValues))}</small></td><td>${chip(x.status)}</td><td>${esc(x.note)}</td></tr>`).join('') || '<tr><td colspan="9" class="text-muted">-</td></tr>'}</tbody></table></div>`;
+      g('rbBtn').classList.toggle('d-none', d.status === 'ROLLED_BACK');
+    } catch (e) { g('detBody').innerHTML = `<div class="text-danger">${esc(e.message)}</div>`; }
+  };
+  window.doRollback = () => { g('rb_note').value = ''; RM.show(); };
+  window.rbOk = async function () { try { const r = await Api.post(EP + '/history/' + CUR.id + '/rollback', { note: g('rb_note').value.trim() }); RM.hide(); SFA.toast(T('tr.rolledBackN', 'Rolled back') + ': ' + r.rolledBack + (r.notRolledBack ? ', ' + T('tr.notRolledBackN', 'not rolled back') + ': ' + r.notRolledBack : ''), !r.notRolledBack); await detail(CUR.id); await rpGo(); rpFToggle(false); } catch (e) { SFA.toast(e.message, false); } };
+
+</script>
+</body>
+</html>
