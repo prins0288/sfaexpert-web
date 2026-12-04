@@ -627,8 +627,14 @@
     // CSS :hover also reveals a flyout (desktop mouse) without going through
     // the click handler above — reposition on hover too, or a long list (e.g.
     // Mapping) opened by mouse would still run off the bottom of the screen.
+    // The flyout is fixed to the side, so the mouse has to cross the neighbouring items to reach it: it is kept open for a moment
+    // after the mouse leaves its item (class "hold"), and closed at once when the mouse enters another item of the same list.
     document.querySelectorAll("#sfaNav .sfa-menu-item.has-sub").forEach((item) => {
-      item.addEventListener("mouseenter", () => positionFlyout(item));
+      item.addEventListener("mouseenter", () => {
+        positionFlyout(item); clearTimeout(item._hold); item.classList.remove("hold");
+        const list = item.parentElement; if (list) Array.from(list.children).forEach((sib) => { if (sib !== item && sib.classList && sib.classList.contains("hold")) { clearTimeout(sib._hold); sib.classList.remove("hold"); } });
+      });
+      item.addEventListener("mouseleave", () => { item.classList.add("hold"); clearTimeout(item._hold); item._hold = setTimeout(() => item.classList.remove("hold"), 500); });
     });
     bindMenuOutsideClose();
     // favorite star toggles
