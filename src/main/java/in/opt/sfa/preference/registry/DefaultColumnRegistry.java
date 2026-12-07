@@ -85,6 +85,8 @@ public final class DefaultColumnRegistry {
                 col("date", null), col("code", null), col("emp", null), col("client", null), col("type", null), col("category", null), col("speciality", null), col("mobile", null), col("visitArea", null), col("area", null), col("asked", null), col("status", null), col("by", null));
         register("UNLISTED_LOG",
                 col("at", null), col("action", null), col("code", null), col("emp", null), col("client", null), col("type", null), col("clientCode", null), col("areaFrom", null), col("areaTo", null), col("by", null), col("role", null), col("note", null));
+        register("EMP_TARGET_LOG",
+                col("at", null), col("action", null), col("code", null), col("emp", null), col("period", null), col("item", null), col("oldQty", null), col("newQty", null), col("by", null), col("note", null));
         register("LMS_RESULTS",
                 col("code", null), col("name", null), col("division", null), col("state", "entity.state"), col("hq", "entity.hq"), col("designation", "entity.designation"), col("manager", null), col("course", null), col("category", null), col("assigned", null), col("due", null), col("status", null), col("progress", null), col("attempts", null), col("best", null), col("completed", null));
         register("LMS_RESULTS_COURSE",
