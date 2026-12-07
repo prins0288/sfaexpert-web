@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>/* reverse-proxy sub-path support: make relative css/js resolve under the deploy prefix (e.g. /sfaexpert), "" locally */
+  (function(){try{var p=location.pathname,m=p.match(/^(.*?)\/u\/\d+(\/|$)/),c=m?m[1]:p.replace(/\/[^\/]*$/,'');document.write('<base href="'+(c||'')+'/">');}catch(e){}})();</script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StarSFA &middot; Employee Target</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/1.13.8/css/dataTables.bootstrap5.min.css" rel="stylesheet" />
+  <link href="https://cdn.datatables.net/buttons/2.4.2/css/buttons.bootstrap5.min.css" rel="stylesheet" />
+  <link href="css/app.css" rel="stylesheet" />
+  <link href="css/app-ui.css" rel="stylesheet" />
+  <script>
+    /* Apply the saved theme (mode / layout / density / colours) BEFORE first
+       paint so there is no flash. theme.js re-applies from the server after. */
+    (function () {
+      try {
+        var d = document.documentElement, s = localStorage;
+        // theme is PER TENANT and several tenants can be signed in at once
+        // (/u/0, /u/1...), so these caches are scoped to the account slot —
+        // a shared key would paint the last-customised tenant's colours here.
+        var m = location.pathname.match(/\/u\/(\d+)(\/|$)/), q = '_u' + (m ? m[1] : '0');
+        d.setAttribute('data-theme', s.getItem('sfa_mode' + q) || 'light');
+        d.setAttribute('data-nav', s.getItem('sfa_nav' + q) || 'vertical');
+        d.setAttribute('data-density', s.getItem('sfa_density' + q) || 'comfortable');
+        var f = s.getItem('sfa_font' + q); if (f) d.style.setProperty('--sfa-font-scale', f);
+        var c = s.getItem('sfa_theme' + q);
+        if (c) { c = JSON.parse(c); var t = (c.resolved && c.resolved[c.mode]) || {};
+          for (var k in t) d.style.setProperty('--sfa-' + k, t[k]); }
+      } catch (e) {}
+    })();
+  </script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7.5rem; flex: 1 1 7.5rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  .ex-wrap { max-height: calc(100vh - 330px); min-height: 280px; overflow: auto; border: 1px solid var(--bs-border-color); border-radius: .4rem; }
+  table.ex { border-collapse: separate; border-spacing: 0; font-size: .78rem; width: max-content; min-width: 100%; }
+  table.ex th, table.ex td { border-right: 1px solid var(--bs-border-color); border-bottom: 1px solid var(--bs-border-color); padding: .25rem .4rem; vertical-align: middle; }
+  table.ex thead th { background: #0a5a78; color: #fff; position: sticky; top: 0; z-index: 3; text-align: center; white-space: nowrap; }
+  table.ex td.n { text-align: right; font-variant-numeric: tabular-nums; } table.ex td.route { min-width: 260px; } table.ex input { width: 5.4rem; text-align: right; } table.ex input.rm { width: 9rem; text-align: left; } table.ex input.bl { width: 3.6rem; }
+  table.ex tr.lv-U td { background: #d6e9ff; } table.ex tr.lv-M td { background: #ffe2a8; } table.ex tr.lv-A td { background: #e6d0ff; } table.ex tr.k-abs td { background: #ffd0d0; color: #842029; font-weight: 600; } table.ex tr.k-lv td { background: #d3f2dd; color: #0f5132; } table.ex tr.off td { color: var(--bs-secondary-color); background: var(--bs-tertiary-bg); }
+  table.ex tfoot td { position: sticky; bottom: 0; background: #e7f0f4; font-weight: 700; z-index: 3; }
+  .lg { display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; margin-right: .8rem; } .lg i { width: 1rem; height: 1rem; display: inline-block; border: 1px solid #0003; border-radius: .2rem; }
+  .flow { display: flex; flex-wrap: wrap; gap: .4rem; align-items: center; font-size: .78rem; } .flow span { padding: .15rem .6rem; border-radius: 1rem; background: var(--bs-tertiary-bg); } .flow span.on { background: #198754; color: #fff; } .flow span.cur { background: #fd7e14; color: #fff; }
+  tr.rp-click { cursor: pointer; }
+</style>
+<script>
+  // opened inside the popup of the Expense Dashboard (?embed=1): only the page content, no menu / header / footer
+  if (/[?&]embed=1/.test(location.search)) { var st = document.createElement('style'); st.textContent = '.sfa-sidebar,.sfa-backdrop,.sfa-main>:not(.sfa-content){display:none!important}.sfa-main{margin:0!important;padding:0!important;width:100%!important;max-width:none!important}.sfa-content{padding:.6rem!important}body{background:var(--bs-body-bg)}'; document.head.appendChild(st); }
+</script>
+<style>
+  .rp-kpis { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .6rem; } .rp-kpi { background: var(--bs-body-bg); border: 1px solid var(--bs-border-color); border-left: 3px solid var(--bs-primary); border-radius: .4rem; padding: .35rem .8rem; min-width: 7rem; }
+  .rp-kpi small { color: var(--bs-secondary-color); display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; } .rp-kpi b { font-size: 1.05rem; } .rp-kpi.ok { border-left-color: #198754; } .rp-kpi.warn { border-left-color: #fd7e14; } .rp-kpi.bad { border-left-color: #dc3545; }
+  .rp-filters .form-label { font-size: .72rem; font-weight: 600; color: var(--bs-secondary-color); margin-bottom: .1rem; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; } tr.rp-click { cursor: pointer; } .rv.right { color: #0f5132; } .rv.wrong { color: #842029; }
+
+  .mchk{display:flex;flex-wrap:wrap;gap:.3rem .8rem}.mchk label{font-size:.85rem;white-space:nowrap}
+  .tg-grid{max-height:60vh;overflow:auto;border:1px solid var(--bs-border-color);border-radius:.4rem}.tg-grid table{margin:0}.tg-grid input.q{width:7.5rem;text-align:right}
+  .chip{display:inline-block;padding:.05rem .5rem;border-radius:1rem;font-size:.72rem;font-weight:600;background:#e7f1ff;color:#084298}
+</style>
+</head>
+<body>
+<div id="app" data-page="emptarget" data-title="Employee Target"></div>
+<template id="pageContent">
+
+<div class="card mb-2">
+  <div class="card-header d-flex align-items-center flex-wrap gap-2"><span><i class="bi bi-bullseye"></i> <span data-i18n="tg.title">Employee Target</span></span>
+    <div class="ms-auto d-flex gap-2 align-items-center"><label class="small fw-semibold mb-0" data-i18n="tg.type">Target type</label><select class="form-select form-select-sm w-auto" id="typeSel" onchange="typeCh()"></select><a class="btn btn-sm sfa-btn-outline d-none" id="typesLink" href="master/target-types.html"><i class="bi bi-sliders"></i> <span data-i18n="tg.types">Target Types</span></a></div></div>
+  <div class="card-body pb-2"><ul class="nav nav-pills" id="tabs"><li class="nav-item" data-feed><button class="nav-link active" data-v="feed" onclick="tab('feed')"><i class="bi bi-pencil-square"></i> <span data-i18n="tg.feed">Feed / Update</span></button></li><li class="nav-item" data-feed><button class="nav-link" data-v="copy" onclick="tab('copy')"><i class="bi bi-files"></i> <span data-i18n="tg.copy">Copy</span></button></li><li class="nav-item"><button class="nav-link" data-v="view" onclick="tab('view')"><i class="bi bi-table"></i> <span data-i18n="tg.view">View</span></button></li><li class="nav-item"><button class="nav-link" data-v="all" onclick="tab('all')"><i class="bi bi-people"></i> <span data-i18n="tg.viewAll">View all</span></button></li><li class="nav-item" data-feed><button class="nav-link" data-v="del" onclick="tab('del')"><i class="bi bi-trash"></i> <span data-i18n="tg.delete">Delete</span></button></li><li class="nav-item" data-feed><button class="nav-link" data-v="log" onclick="tab('log')"><i class="bi bi-clock-history"></i> <span data-i18n="tg.history">History</span></button></li></ul></div>
+</div>
+<div class="card"><div class="card-body" id="pane"></div></div>
+
+</template>
+
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/dataTables.buttons.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.bootstrap5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.html5.min.js"></script>
+<script src="https://cdn.datatables.net/buttons/2.4.2/js/buttons.colVis.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="js/core/session.js"></script>
+<script src="js/core/endpoints.js"></script>
+<script src="js/core/http.js"></script>
+<script src="js/core/theme.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/core/i18n.js"></script>
+<script src="js/app.js"></script>
+<script src="js/core/uikit.js"></script>
+<script src="js/core/activity.js"></script>
+<script src="js/shell.js"></script>
+<script>
+
+  const T = (k, en) => (window.I18n ? I18n.t(k, en) : en);
+  const EP = '/api/target', esc = (v) => SFA.esc(v == null ? '' : v), g = (i) => document.getElementById(i);
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const m2 = (v) => v == null ? '' : Number(v).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  let M = null, TYPE = null, VIEW = 'feed', GRID = null, LASTLANG = window.I18n ? I18n.lang : 'en';
+  if (window.I18n) I18n.onChange(() => { if (I18n.lang !== LASTLANG) { LASTLANG = I18n.lang; } });
+  const thisYear = new Date().getFullYear(), now = new Date().getMonth() + 1;
+  window.pageInit = async function () {
+    try { M = await Api.get(EP + '/meta'); } catch (e) { SFA.toast(e.message, false); return; }
+    g('typeSel').innerHTML = M.types.length ? M.types.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('') : '<option value="">-</option>';
+    document.querySelectorAll('[data-feed]').forEach(x => x.classList.toggle('d-none', !M.canFeed)); g('typesLink').classList.toggle('d-none', !M.canFeed);
+    if (!M.canFeed) VIEW = 'view'; document.querySelectorAll('#tabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.v === VIEW)); typeCh();
+  };
+  window.typeCh = function () { TYPE = M.types.find(t => String(t.id) === g('typeSel').value) || null; render(); };
+  window.tab = function (v) { VIEW = v; document.querySelectorAll('#tabs .nav-link').forEach(b => b.classList.toggle('active', b.dataset.v === v)); render(); };
+  const yearOpts = (sel) => { let h = ''; for (let y = thisYear - 2; y <= thisYear + 2; y++) h += `<option value="${y}" ${y === (sel || thisYear) ? 'selected' : ''}>${y}</option>`; return h; };
+  const monthChecks = (id, checked) => `<div class="mchk" id="${id}">${MON.map((m, i) => `<label><input type="checkbox" class="form-check-input" value="${i + 1}" ${checked(i + 1) ? 'checked' : ''}> ${T('tg.m' + (i + 1), m)}</label>`).join('')}<label class="fw-semibold"><input type="checkbox" class="form-check-input" onchange="document.querySelectorAll('#${id} input').forEach(c=>c.checked=this.checked)"> ${T('tg.allMonths', 'All')}</label></div>`;
+  const checked = (id) => Array.from(document.querySelectorAll('#' + id + ' input[type=checkbox]:checked')).map(c => c.value).filter(v => v !== 'on');
+  const empOpts = (list, first) => (first ? `<option value="">${first}</option>` : '') + list.map(e => `<option value="${esc(e.id)}">${esc(e.name)}</option>`).join('');
+  const rateOpts = (sel) => M.rateBases.map(r => `<option value="${r}" ${r === sel ? 'selected' : ''}>${T('tg.rate.' + r, r)}</option>`).join('');
+  function render() {
+    if (!TYPE) { g('pane').innerHTML = `<div class="text-muted">${T('tg.noType', 'No target type yet - add one in Target Types')}</div>`; return; }
+    ({ feed: rFeed, copy: rCopy, view: rView, all: rAll, del: rDel, log: rLog })[VIEW]();
+  }
+  // ---------------------------------------------------------------- feed / update
+  function rFeed() {
+    g('pane').innerHTML = `<div class="row g-2 mb-2"><div class="col-md-4"><label class="form-label small fw-semibold">${T('entity.employee', 'Employee')}</label><select class="form-select form-select-sm" id="fe_emp" onchange="loadGrid()">${empOpts(M.feedEmployees, T('tg.pickEmp', 'Choose the employee'))}</select></div>
+      <div class="col-6 col-md-2"><label class="form-label small fw-semibold">${T('tg.year', 'Year')}</label><select class="form-select form-select-sm" id="fe_year" onchange="loadGrid()">${yearOpts()}</select></div>
+      ${TYPE.basis === 'ITEM' ? `<div class="col-6 col-md-2"><label class="form-label small fw-semibold">${T('tg.rate', 'Rate')}</label><select class="form-select form-select-sm" id="fe_rate" onchange="loadGrid()">${rateOpts(TYPE.rateBasis || 'PTS')}</select></div>` : ''}
+      <div class="col-12"><label class="form-label small fw-semibold">${T('tg.months', 'Months')} <small class="text-muted fw-normal">${T('tg.monthHelp', 'One month: its figures are shown and can be changed. Several months: the same figures go into every chosen month.')}</small></label>${monthChecks('fe_months', m => m === now)}</div></div>
+      <div id="grid"></div><div class="mt-2"><button class="btn btn-primary" onclick="saveFeed()"><i class="bi bi-save"></i> ${T('common.save', 'Save')}</button></div>`;
+    g('fe_months').addEventListener('change', loadGrid); loadGrid();
+  }
+  window.loadGrid = async function () {
+    const emp = g('fe_emp').value, ms = checked('fe_months'); if (!emp) { g('grid').innerHTML = `<div class="text-muted small">${T('tg.pickEmp', 'Choose the employee')}</div>`; return; }
+    try { GRID = await Api.get(EP + '/grid', { query: { typeId: TYPE.id, empId: emp, year: g('fe_year').value, month: ms.length ? ms[0] : now, rateBasis: TYPE.basis === 'ITEM' ? g('fe_rate').value : undefined }, noLoader: true }); } catch (e) { SFA.toast(e.message, false); return; }
+    const item = TYPE.basis === 'ITEM', showQty = ms.length === 1;
+    g('grid').innerHTML = `<div class="tg-grid"><table class="table table-sm table-striped"><thead class="sticky-top"><tr><th>#</th><th>${item ? T('tg.item', 'Item') : T('tg.target', 'Target')}</th>${item ? `<th class="text-end">${T('tg.rate', 'Rate')}</th>` : ''}<th class="text-end">${esc(GRID.type.unit || T('tg.qty', 'Qty'))}</th>${item && GRID.type.conditionalAllowed ? `<th>${T('tg.conditional', 'Conditional')}</th>` : ''}${item ? `<th class="text-end">${T('tg.value', 'Value')}</th>` : ''}</tr></thead><tbody>
+      ${GRID.rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.name)} <small class="text-muted">${esc(r.code || '')}</small></td>${item ? `<td class="text-end">${r.rate == null ? '<span class="text-danger">-</span>' : m2(r.rate)}</td>` : ''}<td class="text-end"><input type="number" min="0" step="any" class="form-control form-control-sm q d-inline-block" data-id="${r.id}" data-rate="${r.rate == null ? 0 : r.rate}" value="${showQty && r.qty != null ? r.qty : ''}" oninput="sumGrid()"></td>${item && GRID.type.conditionalAllowed ? `<td><input type="checkbox" class="form-check-input c" data-id="${r.id}" ${showQty && r.conditional ? 'checked' : ''}></td>` : ''}${item ? `<td class="text-end v" data-id="${r.id}"></td>` : ''}</tr>`).join('')}</tbody>${item ? `<tfoot><tr class="fw-bold"><td colspan="${GRID.type.conditionalAllowed ? 4 : 3}">${T('tg.total', 'Total')}</td><td class="text-end" id="tq"></td><td class="text-end" id="tv"></td></tr></tfoot>` : ''}</table></div>`;
+    sumGrid();
+  };
+  window.sumGrid = function () { let q = 0, v = 0; document.querySelectorAll('#grid input.q').forEach(i => { const n = Number(i.value) || 0, val = n * Number(i.dataset.rate); q += n; v += val; const c = document.querySelector('#grid td.v[data-id="' + i.dataset.id + '"]'); if (c) c.textContent = n ? m2(val) : ''; }); if (g('tq')) { g('tq').textContent = m2(q); g('tv').textContent = m2(v); } };
+  window.saveFeed = async function () {
+    const emp = g('fe_emp').value, ms = checked('fe_months'); if (!emp) { SFA.toast(T('tg.pickEmp', 'Choose the employee'), false); return; } if (!ms.length) { SFA.toast(T('tg.pickMonth', 'Choose at least one month'), false); return; }
+    const rows = Array.from(document.querySelectorAll('#grid input.q')).map(i => ({ itemId: Number(i.dataset.id) || null, qty: i.value === '' ? 0 : i.value, conditional: !!document.querySelector('#grid input.c[data-id="' + i.dataset.id + '"]:checked') }));
+    if (ms.length > 1 && !confirm(T('tg.confirmMany', 'The same figures go into every chosen month and replace what is there. Continue?') + ' (' + ms.length + ')')) return;
+    try { const r = await Api.post(EP + '/feed', { typeId: TYPE.id, empId: emp, year: g('fe_year').value, months: ms, rateBasis: TYPE.basis === 'ITEM' ? g('fe_rate').value : null, rows }); SFA.toast(T('common.saved', 'Saved') + ' - ' + T('tg.changed', 'changed') + ': ' + r.changed); await loadGrid(); } catch (e) { SFA.toast(e.message, false); }
+  };
+  // ---------------------------------------------------------------- copy
+  function rCopy() {
+    g('pane').innerHTML = `<div class="row g-2"><div class="col-12 fw-semibold small">${T('tg.copyFrom', 'Copy from')}</div><div class="col-md-4"><select class="form-select form-select-sm" id="cp_emp">${empOpts(M.employees, T('tg.pickEmp', 'Choose the employee'))}</select></div><div class="col-6 col-md-2"><select class="form-select form-select-sm" id="cp_year">${yearOpts()}</select></div><div class="col-6 col-md-2"><select class="form-select form-select-sm" id="cp_month">${MON.map((m, i) => `<option value="${i + 1}" ${i + 1 === now ? 'selected' : ''}>${T('tg.m' + (i + 1), m)}</option>`).join('')}</select></div><div class="col-auto"><button class="btn btn-sm btn-outline-primary" onclick="cpShow()">${T('tg.show', 'Show')}</button></div>
+      <div class="col-12"><div id="cpSrc"></div></div>
+      <div class="col-12 fw-semibold small mt-2">${T('tg.copyTo', 'Copy to')}</div><div class="col-6 col-md-2"><select class="form-select form-select-sm" id="cp_toyear">${yearOpts()}</select></div>
+      <div class="col-md-5"><label class="form-label small fw-semibold">${T('tg.employees', 'Employees')}</label><select multiple size="8" class="form-select form-select-sm" id="cp_to">${empOpts(M.feedEmployees)}</select></div><div class="col-md-5"><label class="form-label small fw-semibold">${T('tg.months', 'Months')}</label>${monthChecks('cp_months', () => false)}<div class="form-check mt-2"><input type="checkbox" class="form-check-input" id="cp_over"><label class="form-check-label small" for="cp_over">${T('tg.overwrite', 'Replace the targets already there')}</label></div></div>
+      <div class="col-12"><button class="btn btn-primary" onclick="doCopy()"><i class="bi bi-files"></i> ${T('tg.copy', 'Copy')}</button></div></div>`;
+  }
+  window.cpShow = async function () { const e = g('cp_emp').value; if (!e) return; try { const r = await Api.get(EP + '/view', { query: { typeId: TYPE.id, empId: e, year: g('cp_year').value, months: [g('cp_month').value] }, noLoader: true }); g('cpSrc').innerHTML = r.rows.length ? `<div class="tg-grid"><table class="table table-sm"><thead><tr><th>${T('tg.item', 'Item')}</th><th class="text-end">${T('tg.qty', 'Qty')}</th><th class="text-end">${T('tg.value', 'Value')}</th></tr></thead><tbody>${r.rows.map(x => `<tr><td>${esc(x.item)}</td><td class="text-end">${m2(x.qty)}</td><td class="text-end">${m2(x.value)}</td></tr>`).join('')}</tbody></table></div>` : `<div class="text-muted small">${T('tg.nothingFed', 'No target is fed for this month')}</div>`; } catch (er) { SFA.toast(er.message, false); } };
+  window.doCopy = async function () {
+    const to = Array.from(g('cp_to').selectedOptions).map(o => o.value), ms = checked('cp_months'); if (!g('cp_emp').value) { SFA.toast(T('tg.pickEmp', 'Choose the employee'), false); return; } if (!to.length || !ms.length) { SFA.toast(T('tg.pickCopyTo', 'Choose the employees and months to copy to'), false); return; }
+    if (!confirm(T('tg.confirmCopy', 'Copy the targets?') + ' (' + to.length + ' x ' + ms.length + ')')) return;
+    try { const r = await Api.post(EP + '/copy', { typeId: TYPE.id, fromEmp: g('cp_emp').value, fromYear: g('cp_year').value, fromMonths: [g('cp_month').value], toEmps: to, toYear: g('cp_toyear').value, toMonths: ms, overwrite: g('cp_over').checked }); SFA.toast(T('tg.copied', 'Copied') + ': ' + r.changed + (r.skippedMonths ? ', ' + T('tg.skippedMonths', 'months skipped (nothing to copy or already fed)') + ': ' + r.skippedMonths : ''), !r.skippedMonths); } catch (e) { SFA.toast(e.message, false); }
+  };
+  // ---------------------------------------------------------------- view
+  function rView() {
+    g('pane').innerHTML = `<div class="row g-2 mb-2"><div class="col-md-4"><label class="form-label small fw-semibold">${T('entity.employee', 'Employee')}</label><select class="form-select form-select-sm" id="vw_emp">${empOpts(M.employees)}</select></div><div class="col-6 col-md-2"><label class="form-label small fw-semibold">${T('tg.year', 'Year')}</label><select class="form-select form-select-sm" id="vw_year">${yearOpts()}</select></div><div class="col-12">${monthChecks('vw_months', () => true)}</div><div class="col-auto"><button class="btn btn-primary btn-sm" onclick="doView()"><i class="bi bi-search"></i> ${T('rep.show', 'Show')}</button></div></div><div id="res"></div>`;
+    if (!M.canFeed && M.me) g('vw_emp').value = M.me; doView();
+  }
+  function cols(months, unitHead) { return months.map(m => `<th class="text-end">${T('tg.m' + m, MON[m - 1])} ${T('tg.qtyShort', unitHead)}</th>`).join(''); }
+  window.doView = async function () {
+    const emp = g('vw_emp').value; if (!emp) return; const ms = checked('vw_months');
+    try { const r = await Api.get(EP + '/view', { query: { typeId: TYPE.id, empId: emp, year: g('vw_year').value, months: ms.length ? ms : undefined } }); const item = r.type.basis === 'ITEM', unit = r.type.unit || T('tg.qty', 'Qty');
+      g('res').innerHTML = r.rows.length ? `<table id="rT" class="table table-striped table-bordered nowrap" style="width:100%"><thead><tr><th>#</th><th>${item ? T('tg.item', 'Item') : T('tg.target', 'Target')}</th>${item ? `<th class="text-end">${T('tg.rate', 'Rate')}</th>` : ''}${r.months.map(m => `<th class="text-end">${T('tg.m' + m, MON[m - 1])} ${esc(unit)}</th>${item ? `<th class="text-end">${T('tg.m' + m, MON[m - 1])} ${T('tg.value', 'Value')}</th>` : ''}`).join('')}<th class="text-end">${T('tg.total', 'Total')} ${esc(unit)}</th>${item ? `<th class="text-end">${T('tg.total', 'Total')} ${T('tg.value', 'Value')}</th>` : ''}</tr></thead><tbody>${r.rows.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.item)}</td>${item ? `<td class="text-end">${m2(x.rate)}</td>` : ''}${r.months.map(m => { const c = x.cells[m]; return `<td class="text-end">${c ? m2(c.qty) : 0}</td>${item ? `<td class="text-end">${c ? m2(c.value) : 0}</td>` : ''}`; }).join('')}<td class="text-end"><b>${m2(x.qty)}</b></td>${item ? `<td class="text-end"><b>${m2(x.value)}</b></td>` : ''}</tr>`).join('')}</tbody></table>` : `<div class="text-muted">${T('tg.nothingFed', 'No target is fed for this month')}</div>`;
+      if (r.rows.length) sfaDataTable('#rT', { order: [[1, 'asc']], scrollX: true }); } catch (e) { SFA.toast(e.message, false); }
+  };
+  // ---------------------------------------------------------------- view all
+  function rAll() {
+    g('pane').innerHTML = `<div class="row g-2 mb-2"><div class="col-6 col-md-2"><label class="form-label small fw-semibold">${T('tg.year', 'Year')}</label><select class="form-select form-select-sm" id="al_year">${yearOpts()}</select></div><div class="col-6 col-md-3"><label class="form-label small fw-semibold">${T('entity.state', 'State')}</label><select class="form-select form-select-sm" id="al_state"><option value="">${T('common.all', 'All')}</option>${M.states.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('')}</select></div>
+      ${TYPE.basis === 'ITEM' ? `<div class="col-md-3"><label class="form-label small fw-semibold">${T('tg.groupBy', 'Group by')}</label><select class="form-select form-select-sm" id="al_group"><option value="ITEM">${T('tg.item', 'Item')}</option><option value="EMPLOYEE">${T('entity.employee', 'Employee')}</option></select></div>` : ''}
+      <div class="col-md-5"><label class="form-label small fw-semibold">${T('tg.employees', 'Employees')} <small class="text-muted fw-normal">${T('tg.noneAll', '(none chosen = all)')}</small></label><select multiple size="5" class="form-select form-select-sm" id="al_emps">${empOpts(M.employees)}</select></div>
+      ${TYPE.basis === 'ITEM' ? `<div class="col-md-5"><label class="form-label small fw-semibold">${T('tg.items', 'Items')} <small class="text-muted fw-normal">${T('tg.noneAll', '(none chosen = all)')}</small></label><select multiple size="5" class="form-select form-select-sm" id="al_items">${M.items.map(i => `<option value="${i.id}">${esc(i.name)}</option>`).join('')}</select></div>` : ''}
+      <div class="col-12">${monthChecks('al_months', () => true)}</div><div class="col-auto"><button class="btn btn-primary btn-sm" onclick="doAll()"><i class="bi bi-search"></i> ${T('rep.show', 'Show')}</button></div></div><div id="res"></div>`;
+  }
+  window.doAll = async function () {
+    const ms = checked('al_months'), sel = (id) => g(id) ? Array.from(g(id).selectedOptions).map(o => o.value) : [];
+    try { const r = await Api.post(EP + '/view-all', { typeId: TYPE.id, year: g('al_year').value, stateId: g('al_state').value || null, groupBy: g('al_group') ? g('al_group').value : 'EMPLOYEE', empIds: sel('al_emps'), itemIds: sel('al_items'), months: ms }); const item = r.type.basis === 'ITEM', unit = r.type.unit || T('tg.qty', 'Qty'), byEmp = r.groupBy === 'EMPLOYEE';
+      g('res').innerHTML = r.rows.length ? `<div class="mb-2 d-flex gap-3"><span>${T('tg.total', 'Total')} ${esc(unit)}: <b>${m2(r.totalQty)}</b></span>${item ? `<span>${T('tg.total', 'Total')} ${T('tg.value', 'Value')}: <b>₹ ${m2(r.totalValue)}</b></span>` : ''}</div><table id="rT" class="table table-striped table-bordered nowrap" style="width:100%"><thead><tr><th>#</th>${byEmp ? `<th>${T('ed.empCode', 'Emp code')}</th>` : ''}<th>${byEmp ? T('ed.name', 'Name') : T('tg.item', 'Item')}</th>${item && !byEmp ? `<th class="text-end">${T('tg.rate', 'Rate')}</th>` : ''}${r.months.map(m => `<th class="text-end">${T('tg.m' + m, MON[m - 1])} ${esc(unit)}</th>${item ? `<th class="text-end">${T('tg.m' + m, MON[m - 1])} ${T('tg.value', 'Value')}</th>` : ''}`).join('')}<th class="text-end">${T('tg.total', 'Total')} ${esc(unit)}</th>${item ? `<th class="text-end">${T('tg.total', 'Total')} ${T('tg.value', 'Value')}</th>` : ''}</tr></thead><tbody>${r.rows.map((x, i) => `<tr><td>${i + 1}</td>${byEmp ? `<td><b>${esc(x.code)}</b></td>` : ''}<td>${esc(x.name)}</td>${item && !byEmp ? `<td class="text-end">${m2(x.rate)}</td>` : ''}${r.months.map(m => { const c = x.cells[m]; return `<td class="text-end">${c ? m2(c.qty) : 0}</td>${item ? `<td class="text-end">${c ? m2(c.value) : 0}</td>` : ''}`; }).join('')}<td class="text-end"><b>${m2(x.qty)}</b></td>${item ? `<td class="text-end"><b>${m2(x.value)}</b></td>` : ''}</tr>`).join('')}</tbody></table>` : `<div class="text-muted">${T('tg.nothingFed', 'No target is fed for this month')}</div>`;
+      if (r.rows.length) sfaDataTable('#rT', { order: [[byEmp ? 2 : 1, 'asc']], scrollX: true }); } catch (e) { SFA.toast(e.message, false); }
+  };
+  // ---------------------------------------------------------------- delete
+  function rDel() {
+    g('pane').innerHTML = `<div class="alert alert-warning py-2 small">${T('tg.delHelp', 'The chosen targets of the chosen employees and months are removed (the history keeps a record).')}</div><div class="row g-2"><div class="col-6 col-md-2"><label class="form-label small fw-semibold">${T('tg.year', 'Year')}</label><select class="form-select form-select-sm" id="dl_year">${yearOpts()}</select></div><div class="col-md-5"><label class="form-label small fw-semibold">${T('tg.employees', 'Employees')}</label><select multiple size="8" class="form-select form-select-sm" id="dl_emps">${empOpts(M.feedEmployees)}</select></div><div class="col-md-5"><label class="form-label small fw-semibold">${T('tg.months', 'Months')}</label>${monthChecks('dl_months', () => false)}</div><div class="col-12"><button class="btn btn-danger" onclick="doDel()"><i class="bi bi-trash"></i> ${T('tg.delete', 'Delete')}</button></div></div>`;
+  }
+  window.doDel = async function () {
+    const emps = Array.from(g('dl_emps').selectedOptions).map(o => o.value), ms = checked('dl_months'); if (!emps.length || !ms.length) { SFA.toast(T('tg.pickCopyTo', 'Choose the employees and months'), false); return; }
+    if (!confirm(T('tg.confirmDel', 'Delete these targets?') + ' (' + emps.length + ' x ' + ms.length + ')')) return;
+    try { const r = await Api.post(EP + '/delete', { typeId: TYPE.id, empIds: emps, year: g('dl_year').value, months: ms }); SFA.toast(T('tg.deleted', 'Deleted') + ': ' + r.deleted); } catch (e) { SFA.toast(e.message, false); }
+  };
+  // ---------------------------------------------------------------- history
+  async function rLog() {
+    g('pane').innerHTML = '<div class="text-center py-3"><span class="spinner-border"></span></div>';
+    try { const l = await Api.get(EP + '/history', { query: { typeId: TYPE.id } }); g('pane').innerHTML = `<table id="rT" data-screen-key="EMP_TARGET_LOG" class="table table-striped table-bordered nowrap" style="width:100%"><thead><tr><th>${T('common.sno', 'S.No')}</th><th data-field="at">${T('tr.when', 'Date and time')}</th><th data-field="action">${T('tr.kind', 'Action')}</th><th data-field="code">${T('ed.empCode', 'Emp code')}</th><th data-field="emp">${T('ed.name', 'Name')}</th><th data-field="period">${T('tg.period', 'Month')}</th><th data-field="item">${T('tg.item', 'Item')}</th><th data-field="oldQty">${T('tg.oldQty', 'Before')}</th><th data-field="newQty">${T('tg.newQty', 'After')}</th><th data-field="by">${T('tr.doneBy', 'Done by')}</th><th data-field="note">${T('ln.note', 'Note')}</th></tr></thead><tbody>${l.map((r, i) => `<tr><td>${i + 1}</td><td data-order="${esc(r.at)}">${esc(String(r.at || '').replace('T', ' ').substring(0, 16))}</td><td><span class="chip">${T('tg.act.' + r.action, r.action)}</span></td><td><b>${esc(r.empCode)}</b></td><td>${esc(r.empName)}</td><td data-order="${r.year * 100 + r.month}">${T('tg.m' + r.month, MON[r.month - 1])} ${r.year}</td><td>${esc(r.item)}</td><td class="text-end">${r.oldQty == null ? '' : m2(r.oldQty)}</td><td class="text-end">${r.newQty == null ? '' : m2(r.newQty)}</td><td>${esc(r.byName)}</td><td>${esc(r.note)}</td></tr>`).join('')}</tbody></table>`; sfaDataTable('#rT', { order: [[1, 'desc']] }); } catch (e) { g('pane').innerHTML = `<div class="text-danger">${esc(e.message)}</div>`; }
+  }
+
+</script>
+</body>
+</html>
